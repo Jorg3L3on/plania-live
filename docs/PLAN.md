@@ -1,0 +1,73 @@
+# Plania Light: plan del proyecto (resumen)
+
+Fuente completa: <https://claude.ai/artifact/VHE45mJHGuqvBx1mnWQFuR>. Este resumen es la guía de trabajo en el repo; si algo choca, manda el doc.
+
+## Alcance
+
+Light es una **ventana de solo lectura** a Plania, en Vercel, más una **bandeja de ideas**. Plania local es la única que decide, ejecuta y guarda secretos.
+
+- **Sí:** lista de proyectos (titular, pausa, último cambio); por proyecto: iniciativas, ideas por etapa, PRs abiertos, Te toca; qué agente trabaja en qué clave; feed corto; dejar una idea (pantalla o MCP) y ver si Plania la tomó; aviso cuando Plania lleva tiempo sin sincronizar.
+- **No:** despertar agentes, aprobar, responder, «Constrúyelo», merge, pausar/reanudar, crear proyectos, Ajustes/tokens/máquinas/logs/Asistente. Light no guarda secretos de Plania ni puede conectarse a la Mac.
+
+## Arquitectura
+
+Toda conexión la abre Plania local hacia Light, nunca al revés (la Mac sigue en `127.0.0.1:3737`).
+
+- **Plania local:** job `light-sync` en `src/jobs/` (repo de Plania), entrada opcional en `src/outbound.ts`.
+- **Light (este repo):** Next.js con tres puertas: `/` (pantalla), `/api/sync`, `/api/mcp`.
+- **Neon Postgres:** último snapshot por proyecto, feed, bandeja de ideas.
+- **Claude:** se conecta a `/api/mcp` como custom connector (OAuth).
+
+### Ciclo de sincronización
+
+1. Plania junta cambios 15 s; sin cambios, latido cada 5 min.
+2. `buildLightSnapshot` lee solo columnas permitidas.
+3. Valida contra el contrato y el escáner de secretos; si falla, no envía nada (Plomería).
+4. `POST /api/sync` firmado con HMAC + hora.
+5. Light verifica firma/hora, valida, guarda y responde con las ideas pendientes.
+6. Plania pone cada idea en Te toca («Llegó de Plania Light»); al «Darle forma» llama a `createPoIdea` con origen «Plania Light».
+7. En el siguiente envío Plania informa qué ideas recibió, con qué clave quedaron o cuáles se descartaron.
+
+## Datos (Neon)
+
+| Tabla | Qué guarda | Quién escribe |
+| --- | --- | --- |
+| `projects` | slug, title, headline, paused, changed_at, data (JSON), snapshot_at | Sync |
+| `activity` | project_slug, at, kind, line (≤200); últimos 300 | Sync |
+| `ideas` | id, project_slug, text (≤2000), source (screen/mcp), status (pending/delivered/accepted/discarded), plania_key | Pantalla y MCP crean; Sync actualiza |
+| `sync_state` | una fila: last_sync_at, last_ok, plania_version, schema_version, counts | Sync |
+| sesión / OAuth | Better Auth | Autenticación |
+
+Contrato: `src/contract/light-contract.ts` (`LightSnapshot`, `SCHEMA_VERSION = 1`). El original vive en Plania; aquí hay una copia con el mismo número de versión. Si llega otra versión, Light no guarda y la pantalla dice «Actualiza Plania Light».
+
+## Lo que nunca sale de la Mac
+
+`.env` y sus variables, tokens de agentes, TOTP, `owner-secret`, `settings`, `rules_text`, conexiones, app-secrets, `env_states`, rutas/pid/sesiones/prompts/logs/costos de corridas, Asistente, perfil, lecciones, skills, capturas, documentos completos y texto completo de preguntas (solo títulos). La regla es lista blanca: lo que no está en el contrato no sale.
+
+## Autenticación
+
+| Puerta | Quién | Cómo |
+| --- | --- | --- |
+| `/` | Solo tú | GitHub vía Better Auth; un solo ID numérico de GitHub; cookie segura 30 días |
+| `/api/sync` | Plania local | HMAC-SHA256 con `PLANIA_LIGHT_SECRET` + hora; ±5 min; sin repeticiones |
+| `/api/mcp` | Claude | OAuth 2.1 + PKCE (Better Auth `mcp()` + `cimd()`), `mcp-handler`, `requireMcpAuth` |
+
+Defensas: límite de peticiones en `/api/sync` y `/api/mcp`, `add_idea` ≤ 20/día, `robots.txt` que niega todo + `noindex`, cabeceras de seguridad.
+
+## MCP
+
+Lectura (`readOnlyHint`): `list_projects`, `get_project`, `whats_running`, `recent_activity`, `sync_status`, `list_ideas`. Escritura: `add_idea` (project, text; `source: mcp`). Toda respuesta incluye `snapshot_at`.
+
+## Fases
+
+1. **Contrato y prueba de fuga** (repo de Plania): contrato zod, `buildLightSnapshot`, limpieza, test de fuga, `pnpm light:preview`.
+2. **MVP pantalla de solo lectura** (este repo): Neon (`projects`, `activity`, `sync_state`), `/api/sync` con HMAC, job `light-sync` en Plania, login GitHub, pantalla de inicio y página de proyecto. *Listo cuando* el teléfono muestra lo mismo que Plania local y aparece el aviso sin conexión a los 10 min.
+3. **MCP de lectura**: Better Auth `mcp()`/`cimd()`, `/api/mcp`, seis herramientas.
+4. **Bandeja de ideas**: tabla `ideas`, «Dejar idea», «Mis ideas», `add_idea`/`list_ideas`, ideas en la respuesta del sync, tarjeta en Te toca.
+5. **Pulido**: feed por proyecto, límites de uso, límites gratuitos de Vercel/Neon.
+
+## Estado de este repo
+
+Hecho en la configuración inicial: app Next.js (React 19, Tailwind 4), esquema Drizzle de las cuatro tablas, copia del contrato, `/api/sync` (HMAC, ventana de 5 min, anti-repetición, validación estricta, respuesta con ideas pendientes), `robots.txt`, `noindex`, cabeceras, tests.
+
+Pendiente: shadcn/ui y tokens de Plania, login GitHub, pantalla de inicio, límite de peticiones, MCP, UI de ideas.
