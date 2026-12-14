@@ -70,4 +70,12 @@ Lectura (`readOnlyHint`): `list_projects`, `get_project`, `whats_running`, `rece
 
 Hecho en la configuración inicial: app Next.js (React 19, Tailwind 4), esquema Drizzle de las cuatro tablas, copia del contrato, `/api/sync` (HMAC, ventana de 5 min, anti-repetición, validación estricta, respuesta con ideas pendientes), `robots.txt`, `noindex`, cabeceras, tests.
 
-Pendiente: shadcn/ui y tokens de Plania, login GitHub, pantalla de inicio, límite de peticiones, MCP, UI de ideas.
+Fase 2 (rama `jl/phase2-screen-5fa607`):
+
+- shadcn/ui (Radix) con tema oscuro de Plania: naranja `te-toca` para lo que espera al dueño, morado `in-progress` para lo que está en curso (`src/app/globals.css`).
+- Better Auth en `src/lib/auth.ts`: solo GitHub, un único ID numérico (`ALLOWED_GITHUB_USER_ID`) comprobado al entrar (`user.validateUserInfo`) y en cada página (`src/server/viewer.ts`); cookie segura de 30 días; límite de peticiones de Better Auth en Postgres. Tablas `user`, `session`, `account`, `verification`, `rate_limit` (migración `0001`). La fase 3 añade `mcp()`/`cimd()` en `plugins()` de ese mismo archivo.
+- Pantalla `/`: titular de dos líneas, totales, fila por proyecto con las siete columnas, «En pausa», «Te toca · N» con títulos y «Respóndela en Plania», «Foto de Plania hace X min» / «Plania local sin conexión desde las HH:MM» (a los 10 min), estado vacío, «Actualiza Plania Light», refresco cada 20 s. En el teléfono, tarjetas con la columna más avanzada.
+- `/p/[slug]`: iniciativas abiertas, ideas por etapa, quién trabaja, PRs abiertos, Te toca.
+- `/api/sync`: 30 peticiones/min por IP (Postgres) y registro de la versión del contrato cuando no coincide.
+
+Pendiente: crear la OAuth App de GitHub, las variables en Vercel y `pnpm db:migrate` en Neon; MCP (fase 3); UI de ideas (fase 4).

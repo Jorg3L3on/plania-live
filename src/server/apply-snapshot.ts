@@ -13,6 +13,21 @@ export async function getLastAcceptedMs(db: Db): Promise<number | null> {
 }
 
 /**
+ * A correctly signed request with another contract version: keep the old snapshot, but note
+ * the version (and the request time, for the replay guard) so the screen can ask for an update.
+ * `last_sync_at` stays at the last snapshot that was actually stored.
+ */
+export async function recordSchemaMismatch(db: Db, version: unknown, requestTsMs: number): Promise<void> {
+  const state = {
+    lastOk: false,
+    lastRequestTs: String(requestTsMs),
+    // -1 when Plania sent something that isn't a version number at all.
+    schemaVersion: typeof version === "number" && Number.isInteger(version) && Math.abs(version) < 2 ** 31 ? version : -1,
+  };
+  await db.insert(syncState).values({ id: 1, ...state }).onConflictDoUpdate({ target: syncState.id, set: state });
+}
+
+/**
  * Stores a validated snapshot. Everything that comes from the Mac replaces what was there;
  * only the ideas inbox is Light's own. Runs as one Neon HTTP batch (a single transaction).
  */

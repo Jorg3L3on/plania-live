@@ -1,6 +1,7 @@
 import { lightSnapshotSchema, SCHEMA_VERSION } from "@/contract/light-contract";
 import { getDb } from "@/db";
-import { applySnapshot, getLastAcceptedMs } from "@/server/apply-snapshot";
+import { applySnapshot, getLastAcceptedMs, recordSchemaMismatch } from "@/server/apply-snapshot";
+import { clientIp, hitRateLimit, SYNC_RATE_LIMIT } from "@/server/rate-limit";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER, verifySignature } from "@/server/signature";
 
 const MAX_BODY_BYTES = 1_000_000;
@@ -17,10 +18,19 @@ export async function POST(request: Request) {
   const secret = process.env.PLANIA_LIGHT_SECRET;
   if (!secret) return fail(503, "not_configured");
 
+  const db = getDb();
+  // Before reading the body or touching the signature, so a flood costs one upsert per request.
+  const limited = await hitRateLimit(db, `sync:${clientIp(request)}`, SYNC_RATE_LIMIT);
+  if (!limited.ok) {
+    return Response.json(
+      { ok: false, error: "rate_limited" },
+      { status: 429, headers: { "cache-control": "no-store", "retry-after": String(limited.retryAfterS) } },
+    );
+  }
+
   const rawBody = await request.text();
   if (rawBody.length > MAX_BODY_BYTES) return fail(413, "too_large");
 
-  const db = getDb();
   const check = verifySignature({
     secret,
     rawBody,
@@ -39,7 +49,9 @@ export async function POST(request: Request) {
 
   const version = (json as { schema_version?: unknown } | null)?.schema_version;
   if (version !== SCHEMA_VERSION) {
-    // Plania speaks a contract this deploy doesn't know: store nothing; the screen says «Actualiza Plania Light».
+    // Plania speaks a contract this deploy doesn't know: store none of the snapshot, only the
+    // version it sent, so the screen can say «Actualiza Plania Light».
+    await recordSchemaMismatch(db, version, check.timestampMs);
     return fail(409, "schema_version_mismatch");
   }
 
