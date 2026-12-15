@@ -6,20 +6,20 @@ Ventana de solo lectura a Plania, publicada en Vercel, más una bandeja de ideas
 
 ```bash
 pnpm install
-cp .env.example .env.local   # DATABASE_URL, PLANIA_LIGHT_SECRET, Better Auth y GitHub
+cp .env.example .env.local   # DATABASE_URL, PLANIA_LIGHT_SECRET, Better Auth y OWNER_EMAIL
 pnpm db:generate && pnpm db:migrate
 pnpm dev
 ```
 
 ## Acceso a la pantalla
 
-Solo GitHub, vía Better Auth (`src/lib/auth.ts`), y solo la cuenta cuyo ID numérico está en `ALLOWED_GITHUB_USER_ID`:
+Correo y contraseña vía Better Auth (`src/lib/auth.ts`), y solo para el usuario cuyo correo está en `OWNER_EMAIL`. No hay registro ni «olvidé mi contraseña» en la web:
 
-1. Crea una OAuth App en GitHub (una para local y otra para producción, o cambia la URL). *Authorization callback URL*: `<BETTER_AUTH_URL>/api/auth/callback/github`.
-2. Pon `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` y `ALLOWED_GITHUB_USER_ID` en `.env.local` y en Vercel.
-3. `pnpm db:migrate` crea las tablas `user`, `session`, `account`, `verification` y `rate_limit`.
+1. Pon `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` y `OWNER_EMAIL` en `.env.local` y en Vercel.
+2. `pnpm db:migrate` crea las tablas `user`, `session`, `account`, `verification` y `rate_limit`.
+3. `pnpm owner:set` crea el usuario con ese correo y te pide la contraseña (mínimo 12 caracteres; se guarda solo su hash). Volver a correrlo cambia la contraseña y cierra todas las sesiones abiertas. Con `DATABASE_URL` de producción lo crea en producción.
 
-Otra cuenta de GitHub no llega a crear usuario ni sesión (`user.validateUserInfo`) y ve «No tienes acceso»; además cada página vuelve a comprobar el ID en cada petición. La cookie es segura, `httpOnly`, `SameSite=Lax` y dura 30 días.
+Cada página vuelve a comprobar `OWNER_EMAIL` en cada petición: cualquier otro usuario ve «No tienes acceso». Los intentos de entrada están limitados a 5 cada 15 minutos por IP. La cookie es segura, `httpOnly`, `SameSite=Lax` y dura 30 días.
 
 ## `/api/sync`
 

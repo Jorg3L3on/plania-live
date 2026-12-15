@@ -1,6 +1,6 @@
 /**
  * The /api/mcp door end to end, in process: a memory-backed Better Auth instance with the
- * real plugin configuration, the real MCP handler and fixture data. No network, no Neon.
+ * real plugin configuration, the real MCP handler and fixture data. No network, no database server.
  */
 import { createHash, createHmac, randomBytes } from "node:crypto";
 import { memoryAdapter } from "better-auth/adapters/memory";
@@ -16,13 +16,12 @@ import { createMcpRoute } from "./handler";
 const ORIGIN = "http://localhost:3000";
 const MCP_URL = `${ORIGIN}/api/mcp`;
 const CLAUDE_CALLBACK = "https://claude.ai/api/mcp/auth_callback";
-const OWNER_GITHUB_ID = "12345";
 const SECRET = "test-secret-".padEnd(48, "x");
 
 const env = {
   BETTER_AUTH_URL: ORIGIN,
   BETTER_AUTH_SECRET: SECRET,
-  ALLOWED_GITHUB_USER_ID: OWNER_GITHUB_ID,
+  OWNER_EMAIL: "owner@example.com",
   NODE_ENV: "test",
 } as NodeJS.ProcessEnv;
 
@@ -32,16 +31,16 @@ let ownerCookie: string;
 let strangerCookie: string;
 const owners = new Set<string>();
 
-async function sessionCookie(githubId: string, email: string): Promise<{ cookie: string; userId: string }> {
+async function sessionCookie(email: string): Promise<{ cookie: string; userId: string }> {
   const ctx = await auth.$context;
-  // Written straight to the store: the sign-in gate (validateUserInfo) is GitHub OAuth only.
-  // A "stranger" stands for a user left over after ALLOWED_GITHUB_USER_ID changed.
+  // Written straight to the store (sign-up is off). A "stranger" stands for a user left over
+  // after OWNER_EMAIL changed. Email sign-in itself is covered in owner-account.test.ts.
   const now = new Date();
   const user = await ctx.adapter.create<{ id: string }>({
     model: "user",
     data: { email, name: email, emailVerified: true, createdAt: now, updatedAt: now },
   });
-  await ctx.internalAdapter.linkAccount({ userId: user.id, providerId: "github", accountId: githubId });
+  await ctx.internalAdapter.linkAccount({ userId: user.id, providerId: "credential", accountId: user.id });
   const session = await ctx.internalAdapter.createSession(user.id);
   const sig = createHmac("sha256", SECRET).update(session.token).digest("base64");
   return { cookie: `better-auth.session_token=${encodeURIComponent(`${session.token}.${sig}`)}`, userId: user.id };
@@ -151,10 +150,10 @@ beforeAll(async () => {
     isOwner: async (userId) => owners.has(userId),
     now: () => FIXTURE_NOW,
   });
-  const owner = await sessionCookie(OWNER_GITHUB_ID, "owner@example.com");
+  const owner = await sessionCookie("owner@example.com");
   owners.add(owner.userId);
   ownerCookie = owner.cookie;
-  strangerCookie = (await sessionCookie("999", "stranger@example.com")).cookie;
+  strangerCookie = (await sessionCookie("stranger@example.com")).cookie;
 });
 
 describe("Drizzle schema", () => {
@@ -290,7 +289,7 @@ describe("with a token", () => {
     expect(body.current).toBe(true);
   });
 
-  it("refuses a token whose user is not the allowed GitHub account", async () => {
+  it("refuses a token whose user is not the owner", async () => {
     const strangerToken = (await getTokens(strangerCookie)).access_token;
     const res = await route(mcpRequest({ jsonrpc: "2.0", id: 3, method: "tools/list" }, strangerToken));
     expect(res.status).toBe(403);

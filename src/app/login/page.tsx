@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { SignInButton, SignOutButton } from "@/components/auth/auth-buttons";
+import { SignInForm, SignOutButton } from "@/components/auth/auth-buttons";
 import { getViewer } from "@/server/viewer";
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
@@ -19,27 +19,27 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
 async function LoginContent({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
   const [viewer, params] = await Promise.all([getViewer(), searchParams]);
   // Claude connecting to /api/mcp: Better Auth sent the owner here with a signed OAuth request
-  // (?…&sig=…). Signing in with GitHub on this page resumes that flow (see auth-client.ts).
+  // (?…&sig=…). Signing in on this page resumes that flow (see auth-client.ts).
   const connecting = typeof params.sig === "string";
   if (viewer.access === "owner" && !connecting) redirect("/");
 
-  // Better Auth sends a rejected GitHub account back here with ?error=no_access (or another code).
-  if (viewer.access === "denied" || params.error) {
+  // Signed in, but not as OWNER_EMAIL (e.g. after it changed).
+  if (viewer.access === "denied") {
     return (
       <div className="flex flex-col items-center gap-3">
         <p className="text-lg font-medium">No tienes acceso</p>
-        <p className="max-w-xs text-sm text-muted-foreground">Solo la cuenta de GitHub de quien usa Plania puede entrar.</p>
-        {viewer.access === "denied" ? <SignOutButton variant="outline" /> : <SignInButton />}
+        <p className="max-w-xs text-sm text-muted-foreground">Solo la cuenta de quien usa Plania puede entrar.</p>
+        <SignOutButton variant="outline" />
       </div>
     );
   }
 
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div className="flex w-full flex-col items-center gap-4">
       <p className="max-w-xs text-sm text-muted-foreground">
-        {connecting ? "Entra con GitHub para conectar Claude a Plania Light." : "Ventana de solo lectura a Plania."}
+        {connecting ? "Entra para conectar Claude a Plania Light." : "Ventana de solo lectura a Plania."}
       </p>
-      <SignInButton />
+      <SignInForm />
     </div>
   );
 }

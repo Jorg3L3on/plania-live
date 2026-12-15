@@ -12,8 +12,8 @@ export type LeaveIdeaState =
   | { status: "error"; message: string; text: string; project: string };
 
 /**
- * «Dejar idea» on the screen. Server actions are reachable by direct POST, so the allowed
- * GitHub user is checked again here, not only by the page that shows the form.
+ * «Dejar idea» on the screen. Server actions are reachable by direct POST, so the owner
+ * (`OWNER_EMAIL`) is checked again here, not only by the page that shows the form.
  */
 export async function leaveIdeaAction(_prev: LeaveIdeaState, form: FormData): Promise<LeaveIdeaState> {
   const viewer = await getViewer();

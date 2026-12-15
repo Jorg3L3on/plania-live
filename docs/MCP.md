@@ -15,8 +15,8 @@ servidor de autorización (Better Auth `mcp()` + `cimd()`) y el recurso protegid
 ## claude.ai (web, escritorio, móvil)
 
 Ajustes → Conectores → Añadir conector personalizado → URL `https://<tu-dominio>/api/mcp`
-(sin Client ID ni secreto). Al conectar, Claude abre Light: entra con GitHub (solo la cuenta
-de `ALLOWED_GITHUB_USER_ID`) y pulsa «Permitir». Callback usado:
+(sin Client ID ni secreto). Al conectar, Claude abre Light: entra con tu correo y contraseña (solo el usuario
+de `OWNER_EMAIL`) y pulsa «Permitir». Callback usado:
 `https://claude.ai/api/mcp/auth_callback`.
 
 ## Claude Code
@@ -35,8 +35,8 @@ mismo login y permiso; el callback es `http://localhost:<puerto>/callback`.
    audiencia `<BETTER_AUTH_URL>/api/mcp`, sin caducar. Sin token → 401 con
    `WWW-Authenticate: Bearer resource_metadata="<BETTER_AUTH_URL>/.well-known/oauth-protected-resource/api/mcp"`.
    No se leen cookies ni el secreto HMAC de `/api/sync`.
-3. El usuario del token sigue siendo la cuenta de GitHub permitida (si cambias
-   `ALLOWED_GITHUB_USER_ID`, los tokens viejos dejan de servir al momento).
+3. El usuario del token sigue siendo el dueño (si cambias
+   `OWNER_EMAIL`, los tokens viejos dejan de servir al momento).
 
 Para cortar el acceso de Claude: quita el conector en Claude, o borra sus filas en
 `oauth_refresh_token` / `oauth_consent`. Los tokens de acceso caducan en 1 hora.

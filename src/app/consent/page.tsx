@@ -7,7 +7,7 @@ import { requireViewer } from "@/server/viewer";
 
 /**
  * Where Better Auth sends the owner when Claude (or Claude Code) asks to connect to /api/mcp.
- * Only the allowed GitHub account gets here with a session; anyone else sees «No tienes acceso».
+ * Only the owner (`OWNER_EMAIL`) gets here with a session; anyone else sees «No tienes acceso».
  */
 export default function ConsentPage({ searchParams }: PageProps<"/consent">) {
   return (

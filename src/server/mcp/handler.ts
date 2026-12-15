@@ -3,7 +3,7 @@
  * memory-backed auth instance and fixture data:
  *
  *   rate limit (per IP) → OAuth access token (requireMcpAuth: signature, issuer, audience =
- *   the MCP URL, expiry) → the token's user is the allowed GitHub account → MCP tools.
+ *   the MCP URL, expiry) → the token's user is the owner → MCP tools.
  *
  * No cookies and no HMAC secret are read here: only `Authorization: Bearer <access token>`.
  */
@@ -22,7 +22,7 @@ export type McpRouteDeps = {
   reader: McpReader;
   /** The ideas inbox: `list_ideas` reads it, `add_idea` writes to it (and nothing else). */
   ideas: IdeaStore;
-  /** True only for the user behind `ALLOWED_GITHUB_USER_ID`, re-checked on every request. */
+  /** True only for the owner (`OWNER_EMAIL`), re-checked on every request. */
   isOwner: (userId: string) => Promise<boolean>;
   rateLimit?: (request: Request) => Promise<RateLimitResult>;
   now?: () => Date;

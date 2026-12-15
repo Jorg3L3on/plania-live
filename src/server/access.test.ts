@@ -1,55 +1,49 @@
 import { describe, expect, it } from "vitest";
-import { accessFor, isAllowedGithubId, parseAllowedGithubId } from "./access";
+import { accessFor, isOwnerEmail, parseOwnerEmail } from "./access";
 
-describe("parseAllowedGithubId", () => {
-  it("accepts a plain numeric id, trimmed", () => {
-    expect(parseAllowedGithubId("583231")).toBe("583231");
-    expect(parseAllowedGithubId(" 583231\n")).toBe("583231");
+describe("parseOwnerEmail", () => {
+  it("accepts an email, trimmed and lowercased", () => {
+    expect(parseOwnerEmail("owner@example.com")).toBe("owner@example.com");
+    expect(parseOwnerEmail(" Owner@Example.COM\n")).toBe("owner@example.com");
   });
 
   it("fails closed on missing or malformed values", () => {
-    for (const raw of [undefined, null, "", "  ", "0", "-1", "12a", "octocat", "1,2", "1 2", "1.5", "0123"]) {
-      expect(parseAllowedGithubId(raw)).toBeNull();
+    for (const raw of [undefined, null, "", "  ", "owner", "owner@", "@example.com", "a b@example.com", "owner@example"]) {
+      expect(parseOwnerEmail(raw)).toBeNull();
     }
   });
 });
 
-describe("isAllowedGithubId", () => {
-  it("matches the GitHub profile id (number) and the stored account id (string)", () => {
-    expect(isAllowedGithubId(583231, "583231")).toBe(true);
-    expect(isAllowedGithubId("583231", "583231")).toBe(true);
+describe("isOwnerEmail", () => {
+  it("matches regardless of case", () => {
+    expect(isOwnerEmail("owner@example.com", "owner@example.com")).toBe(true);
+    expect(isOwnerEmail("OWNER@example.com", "owner@example.com")).toBe(true);
   });
 
-  it("rejects any other account", () => {
-    expect(isAllowedGithubId(583232, "583231")).toBe(false);
-    expect(isAllowedGithubId("5832310", "583231")).toBe(false);
-    expect(isAllowedGithubId(" 583231", "583231")).toBe(false);
+  it("rejects any other email, and everything when no owner is configured", () => {
+    expect(isOwnerEmail("other@example.com", "owner@example.com")).toBe(false);
+    expect(isOwnerEmail("owner@example.com.evil", "owner@example.com")).toBe(false);
+    expect(isOwnerEmail("owner@example.com", null)).toBe(false);
   });
 
-  it("rejects everything when no id is configured", () => {
-    expect(isAllowedGithubId(583231, null)).toBe(false);
-    expect(isAllowedGithubId("583231", null)).toBe(false);
-  });
-
-  it("rejects non-id values", () => {
-    for (const id of [undefined, null, 583231.5, NaN, -583231, {}, ["583231"], true]) {
-      expect(isAllowedGithubId(id, "583231")).toBe(false);
+  it("rejects non-string values", () => {
+    for (const email of [undefined, null, 1, {}, ["owner@example.com"], true]) {
+      expect(isOwnerEmail(email, "owner@example.com")).toBe(false);
     }
   });
 });
 
 describe("accessFor", () => {
   it("is anonymous without a session", () => {
-    expect(accessFor(null, "583231")).toBe("anonymous");
+    expect(accessFor(null, "owner@example.com")).toBe("anonymous");
   });
 
-  it("lets only the allowed GitHub account in", () => {
-    expect(accessFor({ githubId: "583231" }, "583231")).toBe("owner");
-    expect(accessFor({ githubId: "1" }, "583231")).toBe("denied");
-    expect(accessFor({ githubId: null }, "583231")).toBe("denied");
+  it("lets only the owner in", () => {
+    expect(accessFor({ email: "owner@example.com" }, "owner@example.com")).toBe("owner");
+    expect(accessFor({ email: "other@example.com" }, "owner@example.com")).toBe("denied");
   });
 
-  it("denies a signed-in user when the allowlist is unset", () => {
-    expect(accessFor({ githubId: "583231" }, null)).toBe("denied");
+  it("denies a signed-in user when OWNER_EMAIL is unset", () => {
+    expect(accessFor({ email: "owner@example.com" }, null)).toBe("denied");
   });
 });

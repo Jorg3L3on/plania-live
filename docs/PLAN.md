@@ -48,7 +48,7 @@ Contrato: `src/contract/light-contract.ts` (`LightSnapshot`, `SCHEMA_VERSION = 1
 
 | Puerta | Quién | Cómo |
 | --- | --- | --- |
-| `/` | Solo tú | GitHub vía Better Auth; un solo ID numérico de GitHub; cookie segura 30 días |
+| `/` | Solo tú | Correo y contraseña vía Better Auth; un solo usuario (`OWNER_EMAIL`), sin registro; cookie segura 30 días |
 | `/api/sync` | Plania local | HMAC-SHA256 con `PLANIA_LIGHT_SECRET` + hora; ±5 min; sin repeticiones |
 | `/api/mcp` | Claude | OAuth 2.1 + PKCE (Better Auth `mcp()` + `cimd()`), `mcp-handler`, `requireMcpAuth` |
 
@@ -61,7 +61,7 @@ Lectura (`readOnlyHint`): `list_projects`, `get_project`, `whats_running`, `rece
 ## Fases
 
 1. **Contrato y prueba de fuga** (repo de Plania): contrato zod, `buildLightSnapshot`, limpieza, test de fuga, `pnpm light:preview`.
-2. **MVP pantalla de solo lectura** (este repo): Neon (`projects`, `activity`, `sync_state`), `/api/sync` con HMAC, job `light-sync` en Plania, login GitHub, pantalla de inicio y página de proyecto. *Listo cuando* el teléfono muestra lo mismo que Plania local y aparece el aviso sin conexión a los 10 min.
+2. **MVP pantalla de solo lectura** (este repo): Neon (`projects`, `activity`, `sync_state`), `/api/sync` con HMAC, job `light-sync` en Plania, login, pantalla de inicio y página de proyecto. *Listo cuando* el teléfono muestra lo mismo que Plania local y aparece el aviso sin conexión a los 10 min.
 3. **MCP de lectura**: Better Auth `mcp()`/`cimd()`, `/api/mcp`, seis herramientas.
 4. **Bandeja de ideas**: tabla `ideas`, «Dejar idea», «Mis ideas», `add_idea`/`list_ideas`, ideas en la respuesta del sync, tarjeta en Te toca.
 5. **Pulido**: feed por proyecto, límites de uso, límites gratuitos de Vercel/Neon.
@@ -73,23 +73,23 @@ Hecho en la configuración inicial: app Next.js (React 19, Tailwind 4), esquema 
 Fase 2 (rama `jl/phase2-screen-5fa607`):
 
 - shadcn/ui (Radix) con tema oscuro de Plania: naranja `te-toca` para lo que espera al dueño, morado `in-progress` para lo que está en curso (`src/app/globals.css`).
-- Better Auth en `src/lib/auth.ts`: solo GitHub, un único ID numérico (`ALLOWED_GITHUB_USER_ID`) comprobado al entrar (`user.validateUserInfo`) y en cada página (`src/server/viewer.ts`); cookie segura de 30 días; límite de peticiones de Better Auth en Postgres. Tablas `user`, `session`, `account`, `verification`, `rate_limit` (migración `0001`).
+- Better Auth en `src/lib/auth.ts`: correo y contraseña, sin registro, reset, cambio de correo ni borrado desde la web; el único usuario lo crea `pnpm owner:set` (`scripts/set-owner.ts`) y `OWNER_EMAIL` se comprueba en cada página (`src/server/viewer.ts`); 5 intentos de entrada cada 15 min por IP; cookie segura de 30 días; límite de peticiones de Better Auth en Postgres. Tablas `user`, `session`, `account`, `verification`, `rate_limit` (migración `0001`).
 - Pantalla `/`: titular de dos líneas, totales, fila por proyecto con las siete columnas, «En pausa», «Te toca · N» con títulos y «Respóndela en Plania», «Foto de Plania hace X min» / «Plania local sin conexión desde las HH:MM» (a los 10 min), estado vacío, «Actualiza Plania Light», refresco cada 20 s. En el teléfono, tarjetas con la columna más avanzada.
 - `/p/[slug]`: iniciativas abiertas, ideas por etapa, quién trabaja, PRs abiertos, Te toca.
 - `/api/sync`: 30 peticiones/min por IP (Postgres) y registro de la versión del contrato cuando no coincide.
 
 Fase 3 (rama `jl/phase3-mcp-07ed02`):
 
-- Better Auth 1.7.30: `jwt()` + `mcp()` (`@better-auth/mcp`, que es el proveedor OAuth 2.1) + `cimd()` (`@better-auth/cimd`), en `src/lib/auth-options.ts` (compartido con los tests; `auth.ts` lo ata a Neon). Login en `/login` (GitHub, mismo ID único) y permiso en `/consent`. PKCE S256, tokens JWT con audiencia exactamente `<BETTER_AUTH_URL>/api/mcp`, refresh 30 días con `offline_access`. CIMD preferido; registro dinámico abierto solo como respaldo. Redirecciones permitidas: `https://claude.ai/api/mcp/auth_callback` (y claude.com) y `localhost`/`127.0.0.1` en cualquier puerto (`src/lib/auth-config.ts`).
+- Better Auth 1.7.30: `jwt()` + `mcp()` (`@better-auth/mcp`, que es el proveedor OAuth 2.1) + `cimd()` (`@better-auth/cimd`), en `src/lib/auth-options.ts` (compartido con los tests; `auth.ts` lo ata a la base de datos). Login en `/login` (correo y contraseña, el mismo usuario) y permiso en `/consent`. PKCE S256, tokens JWT con audiencia exactamente `<BETTER_AUTH_URL>/api/mcp`, refresh 30 días con `offline_access`. CIMD preferido; registro dinámico abierto solo como respaldo. Redirecciones permitidas: `https://claude.ai/api/mcp/auth_callback` (y claude.com) y `localhost`/`127.0.0.1` en cualquier puerto (`src/lib/auth-config.ts`).
 - Ocho tablas OAuth nuevas (migración `0002_mcp_oauth`): `jwks`, `oauth_client`, `oauth_resource`, `oauth_client_resource`, `oauth_access_token`, `oauth_refresh_token`, `oauth_consent`, `oauth_client_assertion`. `authSchema` en `src/db/schema.ts` las pasa al adaptador.
-- `/api/mcp` (solo POST): `mcp-handler` 2 (MCP 2026-07-28 y Streamable HTTP 2025 sin sesiones) detrás de `requireMcpAuth`; sin token responde 401 con `WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource/api/mcp"`. Después comprueba que el usuario del token es la cuenta de GitHub permitida. Límite 120/min por IP (`mcp:<ip>`).
+- `/api/mcp` (solo POST): `mcp-handler` 2 (MCP 2026-07-28 y Streamable HTTP 2025 sin sesiones) detrás de `requireMcpAuth`; sin token responde 401 con `WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource/api/mcp"`. Después comprueba que el usuario del token es el dueño (`OWNER_EMAIL`). Límite 120/min por IP (`mcp:<ip>`).
 - Descubrimiento: `/.well-known/oauth-protected-resource[/api/mcp]`, `/.well-known/oauth-authorization-server/api/auth`, `/.well-known/openid-configuration/api/auth` (`src/app/.well-known/`, reenvían a Better Auth).
 - Cinco herramientas de lectura (`src/server/mcp/tools.ts`, `readOnlyHint`, todas con `snapshot_at`): `list_projects`, `get_project`, `whats_running`, `recent_activity`, `sync_status`. `list_ideas` y `add_idea` llegan en la fase 4.
 
 Fase 4 (rama `jl/phase4-ideas-a6439a`):
 
 - Bandeja de ideas en `src/server/ideas.ts` (reglas) sobre una interfaz `IdeaStore` (Neon en `ideas-db.ts`, memoria en `ideas-memory.ts` para tests). Texto recortado, vacío rechazado, ≤ 2.000 caracteres en el servidor; el proyecto debe estar en la última foto; máximo 20 ideas al día entre pantalla y MCP (contador `ideas:day` en `rate_limit`, ventana fija de 24 h; borrar una idea no devuelve el hueco).
-- Pantalla `/`: barra «Dejar idea» (proyecto, texto, botón) con server action (`src/app/actions/ideas.ts`) que vuelve a comprobar la cuenta de GitHub permitida; «Mis ideas» con el estado: «esperando tu toque» (pending/delivered), «en Plania como FIL-60 · etapa» (accepted) o «descartada». Una idea `pending` se puede borrar; una vez entregada, no. `/p/[slug]` muestra la barra y las ideas de ese proyecto, y marca «desde Light» en «Ideas por etapa» las claves que vinieron de Light.
+- Pantalla `/`: barra «Dejar idea» (proyecto, texto, botón) con server action (`src/app/actions/ideas.ts`) que vuelve a comprobar al dueño; «Mis ideas» con el estado: «esperando tu toque» (pending/delivered), «en Plania como FIL-60 · etapa» (accepted) o «descartada». Una idea `pending` se puede borrar; una vez entregada, no. `/p/[slug]` muestra la barra y las ideas de ese proyecto, y marca «desde Light» en «Ideas por etapa» las claves que vinieron de Light.
 - MCP: `list_ideas` (`readOnlyHint`) y `add_idea` (escritura, `source: mcp`, rechaza proyectos que no están en Light). Toda respuesta, también los errores de `add_idea`, lleva `snapshot_at`.
 - `/api/sync` separado en `src/server/sync-route.ts` (`createSyncRoute`, mismas reglas) para probar el ida y vuelta de ideas con peticiones firmadas (`sync-ideas.test.ts`). Las transiciones de estado (`UPDATE_ALLOWED_FROM`) se comparten entre el SQL y el test.
 - Sin migración nueva: la tabla `ideas` ya existía (`0000`).
@@ -109,8 +109,8 @@ Aviso de cómputo en Neon: Plania manda un latido cada 5 min y Neon Free se susp
 ## Pendiente para el dueño
 
 1. **Neon:** crear el proyecto (o la integración Vercel ↔ Neon) y correr `pnpm db:migrate` con `DATABASE_URL` en `.env.local`; aplica `0000`–`0003`.
-2. **GitHub:** OAuth App con callback `<BETTER_AUTH_URL>/api/auth/callback/github`.
-3. **Vercel:** variables `DATABASE_URL`, `PLANIA_LIGHT_SECRET`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (dominio de producción, no de preview), `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `ALLOWED_GITHUB_USER_ID` (ver `.env.example`).
+2. **Dueño:** `pnpm owner:set` con `OWNER_EMAIL` y la `DATABASE_URL` de producción (pide la contraseña).
+3. **Vercel:** variables `DATABASE_URL`, `PLANIA_LIGHT_SECRET`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (dominio de producción, no de preview), `OWNER_EMAIL` (ver `.env.example`).
 4. **Plania local:** el mismo `PLANIA_LIGHT_SECRET` y la URL de Light en el job `light-sync`; tarjeta «Llegó de Plania Light» en Te toca.
 5. **Claude:** añadir `<BETTER_AUTH_URL>/api/mcp` como custom connector en claude.ai y en Claude Code (pasos en `docs/MCP.md`).
 6. **Probar en real:** login en el teléfono, que `/` y `/p/[slug]` muestren lo mismo que Plania local, el aviso sin conexión a los 10 min, una idea de ida y vuelta (pantalla y `add_idea`), y `/uso` tras un día de uso.

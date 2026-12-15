@@ -1,32 +1,30 @@
 /**
- * Who may open the screen: exactly one GitHub account, named by its numeric user id in
- * `ALLOWED_GITHUB_USER_ID`. Logins and emails can change hands; the numeric id cannot.
+ * Who may open the screen: exactly one user, signed in with email and password, whose email
+ * is `OWNER_EMAIL`. Sign-up is off, so that user exists only because `pnpm owner:set` made it.
  * Pure functions so the rule is tested without Better Auth or a database.
  */
 
-/** The allowed id, or null when the variable is missing or not a plain positive integer (then nobody gets in). */
-export function parseAllowedGithubId(raw: string | undefined | null): string | null {
-  const value = raw?.trim();
-  if (!value || !/^[1-9]\d{0,19}$/.test(value)) return null;
+/** Lowercased and trimmed; Better Auth stores emails lowercased. */
+export function normalizeEmail(raw: string): string {
+  return raw.trim().toLowerCase();
+}
+
+/** The owner's email, or null when the variable is missing or not an email (then nobody gets in). */
+export function parseOwnerEmail(raw: string | undefined | null): string | null {
+  const value = raw ? normalizeEmail(raw) : "";
+  if (!value || value.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return null;
   return value;
 }
 
-/** GitHub sends the id as a number; Better Auth stores it as a string in `account.account_id`. */
-export function isAllowedGithubId(githubId: unknown, allowed: string | null): boolean {
-  if (allowed === null) return false;
-  if (typeof githubId === "number") {
-    return Number.isSafeInteger(githubId) && githubId > 0 && String(githubId) === allowed;
-  }
-  return typeof githubId === "string" && githubId === allowed;
+export function isOwnerEmail(email: unknown, owner: string | null): boolean {
+  if (owner === null || typeof email !== "string") return false;
+  return normalizeEmail(email) === owner;
 }
 
 export type Access = "anonymous" | "denied" | "owner";
 
-/**
- * `viewer` is null without a session; `githubId` is null when the session's user has no
- * GitHub account (it can't happen with GitHub-only sign-in, so it is denied).
- */
-export function accessFor(viewer: { githubId: string | null } | null, allowed: string | null): Access {
+/** `viewer` is null without a session. A signed-in user whose email isn't `OWNER_EMAIL` is denied. */
+export function accessFor(viewer: { email: string } | null, owner: string | null): Access {
   if (!viewer) return "anonymous";
-  return isAllowedGithubId(viewer.githubId, allowed) ? "owner" : "denied";
+  return isOwnerEmail(viewer.email, owner) ? "owner" : "denied";
 }

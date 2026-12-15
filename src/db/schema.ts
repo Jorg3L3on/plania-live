@@ -122,7 +122,7 @@ export const account = pgTable(
   "account",
   {
     id: text("id").primaryKey(),
-    /** For GitHub this is the numeric GitHub user id, as a string. */
+    /** "credential" accounts (email and password) use the user id here; `password` holds the scrypt hash. */
     accountId: text("account_id").notNull(),
     providerId: text("provider_id").notNull(),
     userId: text("user_id")
