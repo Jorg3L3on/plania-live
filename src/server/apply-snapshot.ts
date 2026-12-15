@@ -5,7 +5,7 @@ import { SCHEMA_VERSION } from "@/contract/light-contract";
 import type { Db } from "@/db";
 import { activity, ideas, projects, syncState } from "@/db/schema";
 
-const STATUS_FOR_UPDATE = { received: "delivered", accepted: "accepted", discarded: "discarded" } as const;
+import { STATUS_FOR_UPDATE, UPDATE_ALLOWED_FROM } from "./ideas";
 
 export async function getLastAcceptedMs(db: Db): Promise<number | null> {
   const [row] = await db.select({ ts: syncState.lastRequestTs }).from(syncState).where(eq(syncState.id, 1));
@@ -82,12 +82,7 @@ export async function applySnapshot(
           updatedAt: now,
         })
         // Never move an idea backwards (e.g. a late `received` after `accepted`).
-        .where(
-          and(
-            eq(ideas.id, u.id),
-            inArray(ideas.status, u.status === "received" ? ["pending"] : ["pending", "delivered"]),
-          ),
-        ),
+        .where(and(eq(ideas.id, u.id), inArray(ideas.status, UPDATE_ALLOWED_FROM[u.status]))),
     );
   }
 

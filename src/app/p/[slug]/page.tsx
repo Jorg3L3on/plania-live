@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { NoAccess } from "@/components/auth/no-access";
 import { AutoRefresh } from "@/components/screen/auto-refresh";
+import { IdeaBar } from "@/components/screen/idea-bar";
 import { LocalTime } from "@/components/screen/local-time";
+import { MyIdeas } from "@/components/screen/my-ideas";
 import { UpdateNotice } from "@/components/screen/notices";
 import { Shell } from "@/components/screen/shell";
 import { SyncStatus } from "@/components/screen/sync-status";
@@ -11,7 +13,7 @@ import { TeToca } from "@/components/screen/te-toca";
 import { IDEA_STAGES, type ProjectData } from "@/contract/light-contract";
 import { IDEA_STAGE_LABELS } from "@/lib/rail";
 import { cn } from "@/lib/utils";
-import { getProjectPage } from "@/server/screen-data";
+import { getIdeas, getProjectPage } from "@/server/screen-data";
 import { requireViewer } from "@/server/viewer";
 
 type Initiative = ProjectData["initiatives"][number];
@@ -37,11 +39,13 @@ async function ProjectContent({ params }: Pick<PageProps<"/p/[slug]">, "params">
 
   const { slug } = await params;
   if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) notFound();
-  const { state, project } = await getProjectPage(slug);
+  const [{ state, project }, lightIdeas] = await Promise.all([getProjectPage(slug), getIdeas(slug)]);
   if (!project) notFound();
 
   const { data } = project;
   const paused = project.paused || data.rail.paused;
+  // Ideas left from Light that Plania accepted, by the key they got there.
+  const fromLightByKey = new Map(lightIdeas.filter((i) => i.planiaKey).map((i) => [i.planiaKey!, i.text]));
   const openPrs = data.initiatives.filter((i) => i.pr && (i.pr.state === "open" || i.pr.state === "draft"));
 
   return (
@@ -152,6 +156,11 @@ async function ProjectContent({ params }: Pick<PageProps<"/p/[slug]">, "params">
           )}
         </Section>
 
+        <Section title="Mis ideas">
+          <IdeaBar projects={[{ slug: project.slug, title: project.title }]} defaultProject={project.slug} />
+          <MyIdeas ideas={lightIdeas} projects={[project]} showProject={false} />
+        </Section>
+
         <Section title="Ideas por etapa">
           {data.ideas.length === 0 ? (
             <Empty>Sin ideas.</Empty>
@@ -166,10 +175,16 @@ async function ProjectContent({ params }: Pick<PageProps<"/p/[slug]">, "params">
                     </h3>
                     <ul className="space-y-1.5">
                       {ideas.map((idea) => (
-                        <li key={idea.key} className="rounded-lg border bg-card px-3 py-2 text-sm">
+                        <li
+                          key={idea.key}
+                          className="rounded-lg border bg-card px-3 py-2 text-sm"
+                          title={fromLightByKey.get(idea.key) ? `Dejada en Light: ${fromLightByKey.get(idea.key)}` : undefined}
+                        >
                           <span className="mr-2 font-mono text-xs text-muted-foreground">{idea.key}</span>
                           {idea.title}
-                          {idea.from_light && <span className="ml-2 text-xs text-muted-foreground">· desde Light</span>}
+                          {(idea.from_light || fromLightByKey.has(idea.key)) && (
+                            <span className="ml-2 text-xs text-muted-foreground">· desde Light</span>
+                          )}
                         </li>
                       ))}
                     </ul>

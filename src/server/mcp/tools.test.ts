@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { McpServer } from "@modelcontextprotocol/server";
+import { memoryIdeaStore, type MemoryIdeaStore } from "@/server/ideas-memory";
 import { fixtureActivity, fixtureProjects, fixtureReader, fixtureState, FIXTURE_NOW } from "./fixtures";
 import {
   getProjectResult,
   listProjectsResult,
   READ_TOOL_NAMES,
   recentActivityResult,
+  registerIdeaTools,
   registerReadTools,
   syncStatusResult,
   whatsRunningResult,
@@ -107,9 +109,10 @@ describe("sync_status", () => {
 });
 
 describe("registered tools", () => {
-  async function callTool(name: string, args: Record<string, unknown> = {}) {
+  async function callTool(name: string, args: Record<string, unknown> = {}, ideas: MemoryIdeaStore = memoryIdeaStore()) {
     const server = new McpServer({ name: "t", version: "0" });
     registerReadTools(server, fixtureReader(), () => FIXTURE_NOW);
+    registerIdeaTools(server, fixtureReader(), ideas, () => FIXTURE_NOW);
     // Reach the registered callback the same way the SDK does, without a transport.
     const tool = (server as unknown as { _registeredTools: Record<string, { handler: (a: unknown, c: unknown) => Promise<unknown> }> })
       ._registeredTools[name];
@@ -136,5 +139,74 @@ describe("registered tools", () => {
     const body = JSON.parse(res.content[0].text);
     expect(body.activity.map((a: { line: string }) => a.line)).toEqual(["FIL-60 llegó de Plania Light"]);
     expect(body.filter).toEqual({ project: "filo", since: "2026-12-12T00:00:00.000Z", until: "2026-12-12T23:59:59.999Z", limit: 50 });
+  });
+
+  describe("add_idea", () => {
+    const store = () => memoryIdeaStore({ projects: ["filo", "mic"], clock: () => FIXTURE_NOW });
+
+    it("stores a trimmed idea from MCP as pending and answers with snapshot_at", async () => {
+      const ideas = store();
+      const res = await callTool("add_idea", { project: "filo", text: "  Atajos para exportar  " }, ideas);
+      expect(res.isError).toBeFalsy();
+      const body = JSON.parse(res.content[0].text);
+      expect(body.snapshot_at).toBe(SNAPSHOT);
+      expect(body.idea).toMatchObject({ project: "filo", text: "Atajos para exportar", source: "mcp", status: "pending", plania_key: null, state: "esperando tu toque" });
+      expect(ideas.rows).toHaveLength(1);
+      expect(ideas.rows[0]).toMatchObject({ source: "mcp", status: "pending" });
+    });
+
+    it("refuses a project that isn't in Light", async () => {
+      const ideas = store();
+      const res = await callTool("add_idea", { project: "nope", text: "Algo" }, ideas);
+      expect(res.isError).toBe(true);
+      expect(res.content[0].text).toContain("list_projects");
+      expect(res.structuredContent).toMatchObject({ code: "unknown_project", snapshot_at: SNAPSHOT });
+      expect(ideas.rows).toHaveLength(0);
+    });
+
+    it("refuses empty and too-long text", async () => {
+      const ideas = store();
+      expect((await callTool("add_idea", { project: "filo", text: "   " }, ideas)).structuredContent).toMatchObject({ code: "empty" });
+      expect((await callTool("add_idea", { project: "filo", text: "x".repeat(2001) }, ideas)).structuredContent).toMatchObject({ code: "too_long" });
+      expect(ideas.rows).toHaveLength(0);
+    });
+
+    it("stops at 20 ideas a day, shared with the screen", async () => {
+      const ideas = store();
+      const { addIdea } = await import("@/server/ideas");
+      for (let i = 0; i < 19; i++) expect((await addIdea(ideas, { project: "mic", text: `s${i}`, source: "screen" }, FIXTURE_NOW)).ok).toBe(true);
+      expect((await callTool("add_idea", { project: "filo", text: "la 20" }, ideas)).isError).toBeFalsy();
+      const res = await callTool("add_idea", { project: "filo", text: "la 21" }, ideas);
+      expect(res.isError).toBe(true);
+      expect(res.structuredContent).toMatchObject({ code: "daily_limit" });
+      expect(res.content[0].text).toContain("20");
+      expect(ideas.rows).toHaveLength(20);
+    });
+  });
+
+  describe("list_ideas", () => {
+    it("lists ideas with their state, newest first, and snapshot_at", async () => {
+      const ideas = memoryIdeaStore({ projects: ["filo", "mic"] });
+      const at = (m: number) => new Date(FIXTURE_NOW.getTime() - m * 60_000);
+      const base = { source: "screen" as const, planiaKey: null, updatedAt: FIXTURE_NOW };
+      ideas.rows.push(
+        { ...base, id: "00000000-0000-4000-8000-000000000001", projectSlug: "filo", text: "a", status: "accepted", planiaKey: "FIL-60", createdAt: at(30) },
+        { ...base, id: "00000000-0000-4000-8000-000000000002", projectSlug: "filo", text: "b", status: "discarded", createdAt: at(20) },
+        { ...base, id: "00000000-0000-4000-8000-000000000003", projectSlug: "mic", text: "c", status: "delivered", createdAt: at(10) },
+        { ...base, id: "00000000-0000-4000-8000-000000000004", projectSlug: "filo", text: "d", status: "pending", source: "mcp", createdAt: at(5) },
+      );
+      const res = await callTool("list_ideas", {}, ideas);
+      const body = JSON.parse(res.content[0].text);
+      expect(body.snapshot_at).toBe(SNAPSHOT);
+      expect(body.ideas.map((i: { text: string; status: string; plania_key: string | null; state: string }) => [i.text, i.status, i.plania_key, i.state])).toEqual([
+        ["d", "pending", null, "esperando tu toque"],
+        ["c", "delivered", null, "esperando tu toque"],
+        ["b", "discarded", null, "descartada"],
+        ["a", "accepted", "FIL-60", "en Plania como FIL-60"],
+      ]);
+      const filo = JSON.parse((await callTool("list_ideas", { project: "filo", limit: 2 }, ideas)).content[0].text);
+      expect(filo.ideas.map((i: { text: string }) => i.text)).toEqual(["d", "b"]);
+      expect(filo.filter).toEqual({ project: "filo" });
+    });
   });
 });

@@ -2,6 +2,8 @@ import "server-only";
 import { and, asc, desc, eq, gte, lte, type SQL } from "drizzle-orm";
 import { getDb } from "@/db";
 import { activity, projects, syncState } from "@/db/schema";
+import type { IdeaRow } from "./ideas";
+import { dbIdeaStore } from "./ideas-db";
 import type { ActivityQuery } from "./mcp/tools";
 
 export type SyncStateRow = typeof syncState.$inferSelect;
@@ -49,4 +51,9 @@ export async function getRecentActivity(q: ActivityQuery): Promise<{ state: Sync
       .limit(q.limit),
   ]);
   return { state: stateRows[0] ?? null, rows };
+}
+
+/** «Mis ideas»: newest first, optionally for one project. */
+export async function getIdeas(project?: string, limit = 50): Promise<IdeaRow[]> {
+  return dbIdeaStore(getDb()).list({ project, limit });
 }

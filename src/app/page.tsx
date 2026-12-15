@@ -1,11 +1,13 @@
 import { Suspense } from "react";
 import { NoAccess } from "@/components/auth/no-access";
 import { AutoRefresh } from "@/components/screen/auto-refresh";
+import { IdeaBar } from "@/components/screen/idea-bar";
+import { MyIdeas } from "@/components/screen/my-ideas";
 import { EmptyState, UpdateNotice } from "@/components/screen/notices";
 import { ProjectList } from "@/components/screen/project-list";
 import { Shell } from "@/components/screen/shell";
 import { SyncStatus } from "@/components/screen/sync-status";
-import { getHomeData } from "@/server/screen-data";
+import { getHomeData, getIdeas } from "@/server/screen-data";
 import { requireViewer } from "@/server/viewer";
 
 /** Read-only home: what Plania local last reported. Nothing here makes Plania do anything. */
@@ -21,7 +23,7 @@ async function HomeContent() {
   const viewer = await requireViewer();
   if (viewer.access !== "owner") return <NoAccess name={viewer.name} />;
 
-  const { state, projects } = await getHomeData();
+  const [{ state, projects }, ideas] = await Promise.all([getHomeData(), getIdeas()]);
   const lastSyncAt = state?.lastSyncAt?.toISOString() ?? null;
 
   return (
@@ -55,8 +57,15 @@ async function HomeContent() {
                 </dl>
               )}
             </section>
+            {projects.length > 0 && <IdeaBar projects={projects.map((p) => ({ slug: p.slug, title: p.title }))} />}
             <ProjectList projects={projects} />
           </>
+        )}
+        {(lastSyncAt || ideas.length > 0) && (
+          <section className="flex flex-col gap-2">
+            <h2 className="text-sm font-semibold">Mis ideas</h2>
+            <MyIdeas ideas={ideas} projects={projects} />
+          </section>
         )}
       </main>
     </Shell>

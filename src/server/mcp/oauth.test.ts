@@ -9,6 +9,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { authSchema } from "@/db/schema";
 import { mcpResourceUrl } from "@/lib/auth-config";
 import { buildAuth, type Auth } from "@/lib/auth-options";
+import { memoryIdeaStore } from "@/server/ideas-memory";
 import { FIXTURE_NOW, fixtureReader } from "./fixtures";
 import { createMcpRoute } from "./handler";
 
@@ -146,6 +147,7 @@ beforeAll(async () => {
     auth,
     resource: mcpResourceUrl(env),
     reader: fixtureReader(),
+    ideas: memoryIdeaStore({ projects: ["filo"] }),
     isOwner: async (userId) => owners.has(userId),
     now: () => FIXTURE_NOW,
   });
@@ -188,6 +190,7 @@ describe("without a token", () => {
       auth,
       resource: MCP_URL,
       reader: fixtureReader(),
+    ideas: memoryIdeaStore({ projects: ["filo"] }),
       isOwner: async () => true,
       rateLimit: async () => ({ ok: false, retryAfterS: 7 }),
     });
@@ -263,15 +266,18 @@ describe("with a token", () => {
     ownerToken = (await getTokens(ownerCookie)).access_token;
   });
 
-  it("lists exactly the five read tools, all marked read-only", async () => {
+  it("lists the six read tools marked read-only, and add_idea as the one write", async () => {
     const res = await route(mcpRequest({ jsonrpc: "2.0", id: 1, method: "tools/list" }, ownerToken));
     expect(res.status).toBe(200);
     const { result } = await readRpc(res);
-    const tools = result.tools as { name: string; annotations?: { readOnlyHint?: boolean } }[];
+    const tools = result.tools as { name: string; annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean } }[];
     expect(tools.map((t) => t.name).sort()).toEqual(
-      ["get_project", "list_projects", "recent_activity", "sync_status", "whats_running"].sort(),
+      ["add_idea", "get_project", "list_ideas", "list_projects", "recent_activity", "sync_status", "whats_running"].sort(),
     );
-    for (const t of tools) expect(t.annotations?.readOnlyHint, t.name).toBe(true);
+    for (const t of tools) {
+      expect(t.annotations?.readOnlyHint, t.name).toBe(t.name !== "add_idea");
+      expect(t.annotations?.destructiveHint, t.name).toBe(false);
+    }
   });
 
   it("answers a tool call with snapshot_at", async () => {
@@ -295,6 +301,7 @@ describe("with a token", () => {
       auth,
       resource: `${ORIGIN}/api/other`,
       reader: fixtureReader(),
+    ideas: memoryIdeaStore({ projects: ["filo"] }),
       isOwner: async () => true,
     });
     const res = await other(mcpRequest({ jsonrpc: "2.0", id: 4, method: "tools/list" }, ownerToken));

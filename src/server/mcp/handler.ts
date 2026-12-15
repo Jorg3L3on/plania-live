@@ -12,13 +12,16 @@ import { createMcpHandler } from "mcp-handler";
 import { MCP_SCOPE } from "@/lib/auth-config";
 import type { Auth } from "@/lib/auth-options";
 import type { RateLimitResult } from "@/server/rate-limit";
-import { registerReadTools, type McpReader } from "./tools";
+import type { IdeaStore } from "@/server/ideas";
+import { registerIdeaTools, registerReadTools, type McpReader } from "./tools";
 
 export type McpRouteDeps = {
   auth: Auth;
   /** Exactly `mcpResourceUrl()`: the audience every access token must carry. */
   resource: string;
   reader: McpReader;
+  /** The ideas inbox: `list_ideas` reads it, `add_idea` writes to it (and nothing else). */
+  ideas: IdeaStore;
   /** True only for the user behind `ALLOWED_GITHUB_USER_ID`, re-checked on every request. */
   isOwner: (userId: string) => Promise<boolean>;
   rateLimit?: (request: Request) => Promise<RateLimitResult>;
@@ -26,10 +29,11 @@ export type McpRouteDeps = {
 };
 
 const INSTRUCTIONS =
-  "Plania Light: ventana de solo lectura a Plania (el orquestador local de agentes del dueño). " +
+  "Plania Light: ventana de solo lectura a Plania (el orquestador local de agentes del dueño), más una bandeja de ideas. " +
   "Los datos son la última foto que Plania local envió; cada respuesta trae `snapshot_at`. " +
   "Si sync_status dice que no está al día, avisa de que los datos pueden estar viejos. " +
-  "Desde aquí no se puede aprobar, responder, despertar agentes ni cambiar nada en Plania: «Te toca» se responde en Plania.";
+  "Desde aquí no se puede aprobar, responder, despertar agentes ni cambiar nada en Plania: «Te toca» se responde en Plania. " +
+  "Lo único que se puede hacer es dejar una idea con add_idea; Plania la recoge en su próxima sincronización y list_ideas dice qué pasó con ella.";
 
 function jsonRpcError(status: number, message: string, headers?: HeadersInit) {
   return Response.json(
@@ -39,10 +43,16 @@ function jsonRpcError(status: number, message: string, headers?: HeadersInit) {
 }
 
 export function createMcpRoute(deps: McpRouteDeps): (request: Request) => Promise<Response> {
-  const mcp = createMcpHandler((server) => registerReadTools(server, deps.reader, deps.now), {
+  const mcp = createMcpHandler(
+    (server) => {
+      registerReadTools(server, deps.reader, deps.now);
+      registerIdeaTools(server, deps.reader, deps.ideas, deps.now);
+    },
+    {
     serverInfo: { name: "plania-light", version: "0.1.0" },
-    instructions: INSTRUCTIONS,
-  });
+      instructions: INSTRUCTIONS,
+    },
+  );
 
   const authed = requireMcpAuth(
     deps.auth,

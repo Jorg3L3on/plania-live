@@ -1,6 +1,7 @@
 import { getDb } from "@/db";
 import { mcpResourceUrl } from "@/lib/auth-config";
 import { getAuth } from "@/lib/auth";
+import { dbIdeaStore } from "@/server/ideas-db";
 import { createMcpRoute } from "@/server/mcp/handler";
 import { isOwnerUser } from "@/server/mcp/owner";
 import { clientIp, hitRateLimit, MCP_RATE_LIMIT } from "@/server/rate-limit";
@@ -14,6 +15,7 @@ function getHandler() {
     auth: getAuth(),
     resource: mcpResourceUrl(),
     reader: { state: getSyncState, home: getHomeData, project: getProjectPage, activity: getRecentActivity },
+    ideas: dbIdeaStore(getDb()),
     isOwner: isOwnerUser,
     rateLimit: (request) => hitRateLimit(getDb(), `mcp:${clientIp(request)}`, MCP_RATE_LIMIT),
   });

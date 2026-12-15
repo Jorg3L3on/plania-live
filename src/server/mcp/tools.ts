@@ -1,13 +1,25 @@
 /**
- * The read-only MCP tools. Each tool only reads Light's own copy of Plania (Neon, written by
- * /api/sync) through an injected `McpReader`: nothing here writes or reaches Plania local.
- * Every response carries `snapshot_at`, the time of the last snapshot Plania sent.
+ * The MCP tools. The read tools only read Light's own copy of Plania (Neon, written by
+ * /api/sync) through an injected `McpReader`. The one write is `add_idea`, which puts an idea in
+ * Light's inbox (`IdeaStore`) for Plania to pick up on its next sync; nothing here reaches
+ * Plania local. Every response carries `snapshot_at`, the time of the last snapshot Plania sent.
  */
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { IDEA_STAGES, SCHEMA_VERSION } from "@/contract/light-contract";
 import type { activity, projects, syncState } from "@/db/schema";
 import { freshness, STALE_AFTER_MS } from "@/lib/freshness";
+import {
+  ADD_IDEA_MESSAGES,
+  addIdea,
+  IDEA_TEXT_MAX,
+  IDEAS_LIST_DEFAULT,
+  IDEAS_LIST_MAX,
+  IDEAS_PER_DAY,
+  ideaStateLabel,
+  type IdeaRow,
+  type IdeaStore,
+} from "@/server/ideas";
 
 type SyncStateRow = typeof syncState.$inferSelect;
 type ProjectRow = typeof projects.$inferSelect;
@@ -135,6 +147,38 @@ export function syncStatusResult(state: SyncStateRow | null, now: Date) {
   };
 }
 
+function ideaResult(i: IdeaRow) {
+  return {
+    id: i.id,
+    project: i.projectSlug,
+    text: i.text,
+    source: i.source,
+    /** pending: not picked up yet; delivered: in Plania's Te toca; accepted (see plania_key); discarded. */
+    status: i.status,
+    plania_key: i.planiaKey,
+    state: ideaStateLabel(i),
+    created_at: iso(i.createdAt),
+    updated_at: iso(i.updatedAt),
+  };
+}
+
+export function listIdeasResult(state: SyncStateRow | null, rows: IdeaRow[], project: string | undefined) {
+  return {
+    snapshot_at: snapshotAt(state),
+    filter: { project: project ?? null },
+    count: rows.length,
+    ideas: rows.map(ideaResult),
+  };
+}
+
+export function addIdeaResult(state: SyncStateRow | null, idea: IdeaRow) {
+  return {
+    snapshot_at: snapshotAt(state),
+    idea: ideaResult(idea),
+    note: "Idea guardada en Light. Plania la recogerá en su próxima sincronización y aparecerá en Te toca («Llegó de Plania Light»).",
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Registration
 // ---------------------------------------------------------------------------
@@ -157,8 +201,12 @@ function json(result: object) {
   };
 }
 
-function toolError(message: string) {
-  return { content: [{ type: "text" as const, text: message }], isError: true };
+function toolError(message: string, extra?: Record<string, unknown>) {
+  return {
+    content: [{ type: "text" as const, text: message }],
+    ...(extra && { structuredContent: { error: message, ...extra } }),
+    isError: true,
+  };
 }
 
 /** `until` given as a bare date means the whole of that day (UTC). */
@@ -168,7 +216,18 @@ function parseDate(value: string | undefined, endOfDay: boolean): Date | undefin
   return new Date(value);
 }
 
-export const READ_TOOL_NAMES = ["list_projects", "get_project", "whats_running", "recent_activity", "sync_status"] as const;
+export const READ_TOOL_NAMES = [
+  "list_projects",
+  "get_project",
+  "whats_running",
+  "recent_activity",
+  "sync_status",
+  "list_ideas",
+] as const;
+export const WRITE_TOOL_NAMES = ["add_idea"] as const;
+
+/** Writes, but only to Light's own inbox; not idempotent (calling twice leaves two ideas). */
+const ADD_IDEA_ANNOTATIONS = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
 
 export function registerReadTools(server: McpServer, reader: McpReader, now: () => Date = () => new Date()) {
   server.registerTool(
@@ -250,6 +309,51 @@ export function registerReadTools(server: McpServer, reader: McpReader, now: () 
     },
     async () => {
       return json(syncStatusResult(await reader.state(), now()));
+    },
+  );
+}
+
+export function registerIdeaTools(server: McpServer, reader: McpReader, ideas: IdeaStore, now: () => Date = () => new Date()) {
+  server.registerTool(
+    "list_ideas",
+    {
+      title: "Ideas dejadas desde Light",
+      description:
+        "Ideas que el dueño dejó en Plania Light (pantalla o MCP) y qué pasó con cada una: pending (aún no la recoge Plania), delivered (esperando en Te toca), accepted (con su clave en Plania, p. ej. FIL-60) o discarded. Lo más nuevo primero.",
+      inputSchema: z.object({
+        project: slugSchema.optional(),
+        limit: z.number().int().min(1).max(IDEAS_LIST_MAX).optional().describe(`Por defecto ${IDEAS_LIST_DEFAULT}.`),
+      }),
+      annotations: READ_ONLY,
+    },
+    async ({ project, limit }) => {
+      const [state, rows] = await Promise.all([reader.state(), ideas.list({ project, limit: limit ?? IDEAS_LIST_DEFAULT })]);
+      return json(listIdeasResult(state, rows, project));
+    },
+  );
+
+  server.registerTool(
+    "add_idea",
+    {
+      title: "Dejar una idea",
+      description:
+        `Deja una idea para un proyecto de Plania. Light la guarda y Plania la recoge en su próxima sincronización (aparece en Te toca como «Llegó de Plania Light»); el dueño decide allí si le da forma. No crea nada en Plania directamente. Máximo ${IDEA_TEXT_MAX} caracteres y ${IDEAS_PER_DAY} ideas por día.`,
+      inputSchema: z.object({
+        project: slugSchema,
+        text: z.string().max(IDEA_TEXT_MAX * 2).describe(`La idea, en texto libre (máximo ${IDEA_TEXT_MAX} caracteres sin contar espacios al inicio y al final).`),
+      }),
+      annotations: ADD_IDEA_ANNOTATIONS,
+    },
+    async ({ project, text }) => {
+      const [state, result] = await Promise.all([reader.state(), addIdea(ideas, { project, text, source: "mcp" }, now())]);
+      if (!result.ok) {
+        const message =
+          result.error === "unknown_project"
+            ? `No hay ningún proyecto «${project}» en Light. Usa list_projects para ver los slugs.`
+            : ADD_IDEA_MESSAGES[result.error];
+        return toolError(message, { snapshot_at: snapshotAt(state), code: result.error });
+      }
+      return json(addIdeaResult(state, result.idea));
     },
   );
 }

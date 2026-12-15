@@ -86,4 +86,12 @@ Fase 3 (rama `jl/phase3-mcp-07ed02`):
 - Descubrimiento: `/.well-known/oauth-protected-resource[/api/mcp]`, `/.well-known/oauth-authorization-server/api/auth`, `/.well-known/openid-configuration/api/auth` (`src/app/.well-known/`, reenvían a Better Auth).
 - Cinco herramientas de lectura (`src/server/mcp/tools.ts`, `readOnlyHint`, todas con `snapshot_at`): `list_projects`, `get_project`, `whats_running`, `recent_activity`, `sync_status`. `list_ideas` y `add_idea` llegan en la fase 4.
 
-Pendiente: crear la OAuth App de GitHub, las variables en Vercel y `pnpm db:migrate` en Neon (incluye `0002`); probar la conexión real desde claude.ai y Claude Code (pasos en `docs/MCP.md`); UI de ideas y `add_idea`/`list_ideas` (fase 4).
+Fase 4 (rama `jl/phase4-ideas-a6439a`):
+
+- Bandeja de ideas en `src/server/ideas.ts` (reglas) sobre una interfaz `IdeaStore` (Neon en `ideas-db.ts`, memoria en `ideas-memory.ts` para tests). Texto recortado, vacío rechazado, ≤ 2.000 caracteres en el servidor; el proyecto debe estar en la última foto; máximo 20 ideas al día entre pantalla y MCP (contador `ideas:day` en `rate_limit`, ventana fija de 24 h; borrar una idea no devuelve el hueco).
+- Pantalla `/`: barra «Dejar idea» (proyecto, texto, botón) con server action (`src/app/actions/ideas.ts`) que vuelve a comprobar la cuenta de GitHub permitida; «Mis ideas» con el estado: «esperando tu toque» (pending/delivered), «en Plania como FIL-60 · etapa» (accepted) o «descartada». Una idea `pending` se puede borrar; una vez entregada, no. `/p/[slug]` muestra la barra y las ideas de ese proyecto, y marca «desde Light» en «Ideas por etapa» las claves que vinieron de Light.
+- MCP: `list_ideas` (`readOnlyHint`) y `add_idea` (escritura, `source: mcp`, rechaza proyectos que no están en Light). Toda respuesta, también los errores de `add_idea`, lleva `snapshot_at`.
+- `/api/sync` separado en `src/server/sync-route.ts` (`createSyncRoute`, mismas reglas) para probar el ida y vuelta de ideas con peticiones firmadas (`sync-ideas.test.ts`). Las transiciones de estado (`UPDATE_ALLOWED_FROM`) se comparten entre el SQL y el test.
+- Sin migración nueva: la tabla `ideas` ya existía (`0000`).
+
+Pendiente: crear la OAuth App de GitHub, las variables en Vercel y `pnpm db:migrate` en Neon (incluye `0002`); probar la conexión real desde claude.ai y Claude Code (pasos en `docs/MCP.md`); probar la bandeja en el teléfono con Plania real (tarjeta «Llegó de Plania Light» en el repo de Plania); fase 5 (pulido).
