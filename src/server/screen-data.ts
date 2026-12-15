@@ -1,6 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, gte, lte, type SQL } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getDb, runBatch } from "@/db";
 import { activity, projects, syncState } from "@/db/schema";
 import type { IdeaRow } from "./ideas";
 import { dbIdeaStore } from "./ideas-db";
@@ -18,18 +18,18 @@ export async function getSyncState(): Promise<SyncStateRow | null> {
 /** Read-only: the home screen never writes. */
 export async function getHomeData(): Promise<{ state: SyncStateRow | null; projects: ProjectRow[] }> {
   const db = getDb();
-  const [stateRows, projectRows] = await db.batch([
-    db.select().from(syncState).where(eq(syncState.id, 1)),
-    db.select().from(projects).orderBy(asc(projects.paused), desc(projects.changedAt)),
+  const [stateRows, projectRows] = await runBatch(db, (d) => [
+    d.select().from(syncState).where(eq(syncState.id, 1)),
+    d.select().from(projects).orderBy(asc(projects.paused), desc(projects.changedAt)),
   ]);
   return { state: stateRows[0] ?? null, projects: projectRows };
 }
 
 export async function getProjectPage(slug: string): Promise<{ state: SyncStateRow | null; project: ProjectRow | null }> {
   const db = getDb();
-  const [stateRows, projectRows] = await db.batch([
-    db.select().from(syncState).where(eq(syncState.id, 1)),
-    db.select().from(projects).where(eq(projects.slug, slug)).limit(1),
+  const [stateRows, projectRows] = await runBatch(db, (d) => [
+    d.select().from(syncState).where(eq(syncState.id, 1)),
+    d.select().from(projects).where(eq(projects.slug, slug)).limit(1),
   ]);
   return { state: stateRows[0] ?? null, project: projectRows[0] ?? null };
 }
@@ -41,9 +41,9 @@ export async function getRecentActivity(q: ActivityQuery): Promise<{ state: Sync
   if (q.project) where.push(eq(activity.projectSlug, q.project));
   if (q.since) where.push(gte(activity.at, q.since));
   if (q.until) where.push(lte(activity.at, q.until));
-  const [stateRows, rows] = await db.batch([
-    db.select().from(syncState).where(eq(syncState.id, 1)),
-    db
+  const [stateRows, rows] = await runBatch(db, (d) => [
+    d.select().from(syncState).where(eq(syncState.id, 1)),
+    d
       .select()
       .from(activity)
       .where(where.length ? and(...where) : undefined)

@@ -7,9 +7,12 @@ Ventana de solo lectura a Plania, publicada en Vercel, más una bandeja de ideas
 ```bash
 pnpm install
 cp .env.example .env.local   # DATABASE_URL, PLANIA_LIGHT_SECRET, Better Auth y OWNER_EMAIL
-pnpm db:generate && pnpm db:migrate
+pnpm db:migrate
+pnpm owner:set               # crea el usuario dueño y pide su contraseña
 pnpm dev
 ```
+
+`DATABASE_URL` puede ser cualquier Postgres: un host `*.neon.tech` usa el driver HTTP de Neon (el de producción en Vercel) y cualquier otro, como un Postgres local (`postgres://postgres@localhost:5432/plania_light`), usa `pg` (`src/db/index.ts`).
 
 ## Acceso a la pantalla
 
