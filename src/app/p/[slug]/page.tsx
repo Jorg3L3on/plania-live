@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { NoAccess } from "@/components/auth/no-access";
 import { AutoRefresh } from "@/components/screen/auto-refresh";
+import { ActivityFeed } from "@/components/screen/activity-feed";
 import { IdeaBar } from "@/components/screen/idea-bar";
 import { LocalTime } from "@/components/screen/local-time";
 import { MyIdeas } from "@/components/screen/my-ideas";
@@ -13,7 +14,7 @@ import { TeToca } from "@/components/screen/te-toca";
 import { IDEA_STAGES, type ProjectData } from "@/contract/light-contract";
 import { IDEA_STAGE_LABELS } from "@/lib/rail";
 import { cn } from "@/lib/utils";
-import { getIdeas, getProjectPage } from "@/server/screen-data";
+import { getIdeas, getProjectPage, getRecentActivity } from "@/server/screen-data";
 import { requireViewer } from "@/server/viewer";
 
 type Initiative = ProjectData["initiatives"][number];
@@ -24,6 +25,8 @@ const PR_STATE_LABELS: Record<NonNullable<Initiative["pr"]>["state"], string> = 
   merged: "fusionado",
   closed: "cerrado",
 };
+
+const PROJECT_FEED_LIMIT = 30;
 
 export default function ProjectPage({ params }: PageProps<"/p/[slug]">) {
   return (
@@ -39,7 +42,11 @@ async function ProjectContent({ params }: Pick<PageProps<"/p/[slug]">, "params">
 
   const { slug } = await params;
   if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) notFound();
-  const [{ state, project }, lightIdeas] = await Promise.all([getProjectPage(slug), getIdeas(slug)]);
+  const [{ state, project }, lightIdeas, { rows: feed }] = await Promise.all([
+    getProjectPage(slug),
+    getIdeas(slug),
+    getRecentActivity({ project: slug, limit: PROJECT_FEED_LIMIT }),
+  ]);
   if (!project) notFound();
 
   const { data } = project;
@@ -154,6 +161,10 @@ async function ProjectContent({ params }: Pick<PageProps<"/p/[slug]">, "params">
               ))}
             </ul>
           )}
+        </Section>
+
+        <Section title="Actividad">
+          <ActivityFeed rows={feed} />
         </Section>
 
         <Section title="Mis ideas">

@@ -73,7 +73,14 @@ export function createSyncRoute(deps: SyncRouteDeps): (request: Request) => Prom
       return Response.json({ ok: false, error: "contract", fields }, { status: 422 });
     }
 
-    const result = await deps.applySnapshot(parsed.data, check.timestampMs);
+    let result: SyncResponse;
+    try {
+      result = await deps.applySnapshot(parsed.data, check.timestampMs);
+    } catch {
+      // The database error itself may quote snapshot values: say only that storing failed.
+      // Nothing was stored (one batch), so Plania simply retries with its next send.
+      return fail(503, "storage_unavailable");
+    }
     return Response.json(result, { headers: { "cache-control": "no-store" } });
   };
 }

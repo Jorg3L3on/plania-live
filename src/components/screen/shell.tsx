@@ -9,7 +9,12 @@ export function Shell({ children }: { children: ReactNode }) {
         <Link href="/" className="text-sm font-semibold tracking-tight">
           Plania <span className="text-muted-foreground">Light</span>
         </Link>
-        <SignOutButton />
+        <nav className="flex items-center gap-1">
+          <Link href="/uso" className="px-2 text-sm text-muted-foreground hover:text-foreground">
+            Uso
+          </Link>
+          <SignOutButton />
+        </nav>
       </header>
       {children}
     </div>

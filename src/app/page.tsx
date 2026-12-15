@@ -1,14 +1,18 @@
 import { Suspense } from "react";
 import { NoAccess } from "@/components/auth/no-access";
 import { AutoRefresh } from "@/components/screen/auto-refresh";
+import { ActivityFeed } from "@/components/screen/activity-feed";
 import { IdeaBar } from "@/components/screen/idea-bar";
 import { MyIdeas } from "@/components/screen/my-ideas";
 import { EmptyState, UpdateNotice } from "@/components/screen/notices";
 import { ProjectList } from "@/components/screen/project-list";
 import { Shell } from "@/components/screen/shell";
 import { SyncStatus } from "@/components/screen/sync-status";
-import { getHomeData, getIdeas } from "@/server/screen-data";
+import { getHomeData, getIdeas, getRecentActivity } from "@/server/screen-data";
 import { requireViewer } from "@/server/viewer";
+
+/** The home feed stays short: the full one lives on each project's page. */
+const HOME_FEED_LIMIT = 8;
 
 /** Read-only home: what Plania local last reported. Nothing here makes Plania do anything. */
 export default function Home() {
@@ -23,7 +27,11 @@ async function HomeContent() {
   const viewer = await requireViewer();
   if (viewer.access !== "owner") return <NoAccess name={viewer.name} />;
 
-  const [{ state, projects }, ideas] = await Promise.all([getHomeData(), getIdeas()]);
+  const [{ state, projects }, ideas, { rows: feed }] = await Promise.all([
+    getHomeData(),
+    getIdeas(),
+    getRecentActivity({ limit: HOME_FEED_LIMIT }),
+  ]);
   const lastSyncAt = state?.lastSyncAt?.toISOString() ?? null;
 
   return (
@@ -62,10 +70,18 @@ async function HomeContent() {
           </>
         )}
         {(lastSyncAt || ideas.length > 0) && (
-          <section className="flex flex-col gap-2">
-            <h2 className="text-sm font-semibold">Mis ideas</h2>
-            <MyIdeas ideas={ideas} projects={projects} />
-          </section>
+          <div className="grid gap-8 lg:grid-cols-2">
+            <section className="flex flex-col gap-2">
+              <h2 className="text-sm font-semibold">Mis ideas</h2>
+              <MyIdeas ideas={ideas} projects={projects} />
+            </section>
+            {lastSyncAt && (
+              <section className="flex flex-col gap-2">
+                <h2 className="text-sm font-semibold">Actividad reciente</h2>
+                <ActivityFeed rows={feed} titles={new Map(projects.map((p) => [p.slug, p.title]))} />
+              </section>
+            )}
+          </div>
         )}
       </main>
     </Shell>

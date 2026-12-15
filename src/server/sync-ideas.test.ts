@@ -158,4 +158,30 @@ describe("ideas through /api/sync", () => {
     expect(forged).toEqual({ status: 401, body: { ok: false, error: "bad_signature" } });
     expect(ideas.rows[0].status).toBe("pending");
   });
+
+  it("answers a database failure without echoing it", async () => {
+    const route = createSyncRoute({
+      secret: SECRET,
+      rateLimit: async () => ({ ok: true }),
+      lastAcceptedMs: async () => null,
+      recordSchemaMismatch: async () => {},
+      applySnapshot: async () => {
+        throw new Error('duplicate key value violates unique constraint: Key (slug)=(filo-secreto)');
+      },
+      now: () => T0,
+    });
+    const raw = JSON.stringify(snapshot());
+    const ts = String(T0);
+    const res = await route(
+      new Request("http://localhost/api/sync", {
+        method: "POST",
+        headers: { [TIMESTAMP_HEADER]: ts, [SIGNATURE_HEADER]: sign(SECRET, ts, raw) },
+        body: raw,
+      }),
+    );
+    expect(res.status).toBe(503);
+    const text = await res.text();
+    expect(JSON.parse(text)).toEqual({ ok: false, error: "storage_unavailable" });
+    expect(text).not.toContain("filo");
+  });
 });

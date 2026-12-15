@@ -21,7 +21,13 @@ export async function leaveIdeaAction(_prev: LeaveIdeaState, form: FormData): Pr
   const project = String(form.get("project") ?? "");
   if (viewer.access !== "owner") return { status: "error", message: "No tienes acceso.", text, project };
 
-  const result = await addIdea(dbIdeaStore(getDb()), { project, text, source: "screen" });
+  let result;
+  try {
+    result = await addIdea(dbIdeaStore(getDb()), { project, text, source: "screen" });
+  } catch {
+    // Keep what was typed so it isn't lost; the database error itself never reaches the page.
+    return { status: "error", message: "No se pudo guardar la idea. Vuelve a intentarlo en un momento.", text, project };
+  }
   if (!result.ok) return { status: "error", message: ADD_IDEA_MESSAGES[result.error], text, project };
 
   refresh();
@@ -35,7 +41,12 @@ export async function deleteIdeaAction(_prev: DeleteIdeaState, form: FormData): 
   const viewer = await getViewer();
   if (viewer.access !== "owner") return { status: "error", message: "No tienes acceso." };
 
-  const result = await deleteIdea(dbIdeaStore(getDb()), form.get("id"));
+  let result;
+  try {
+    result = await deleteIdea(dbIdeaStore(getDb()), form.get("id"));
+  } catch {
+    return { status: "error", message: "No se pudo borrar. Vuelve a intentarlo en un momento." };
+  }
   refresh();
   if (!result.ok) return { status: "error", message: "Plania ya la recogió: no se puede borrar." };
   return { status: "idle" };
