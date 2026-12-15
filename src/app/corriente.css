@@ -172,9 +172,10 @@
 .cor-pedir-said { margin-top: 8px; padding-left: 6px; font-size: 13px; color: var(--cor-body); }
 .cor-pedir-shell > .cor-btn { flex: none; }
 
-@media (max-width: 1100px) {
-  .cor-stream { overflow-x: auto; }
-  .cor-cols, .cor-lanes { min-width: 1040px; }
+/* Narrow desktops: the board keeps its stages readable and scrolls sideways, with a thin bar. */
+@media (max-width: 900px) {
+  .cor-stream { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--cor-line-strong) transparent; }
+  .cor-cols, .cor-lanes { min-width: 820px; }
 }
 @media (max-width: 767px) {
   .cor-head, .cor-hero, .cor-stream, .cor-below, .cor-pedir, .cor-notice { padding-left: 16px; padding-right: 16px; }

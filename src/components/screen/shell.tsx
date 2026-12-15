@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import type { ProjectRow } from "@/server/screen-data";
 import { SignOutButton } from "@/components/auth/auth-buttons";
 import { SyncStatus } from "./sync-status";
 
@@ -15,7 +16,7 @@ export function Shell({
   wide = false,
 }: {
   children: ReactNode;
-  active?: "corriente" | "uso";
+  active?: "corriente" | "ideas" | "uso";
   /** When given, the header shows how fresh Plania's last snapshot is. */
   lastSyncAt?: string | null;
   /** Things waiting on the owner across projects, and where the first one is. */
@@ -31,6 +32,9 @@ export function Shell({
           </Link>
           <Link href="/" className="cor-tab" aria-current={active === "corriente" ? "page" : undefined}>
             Corriente
+          </Link>
+          <Link href="/ideas" className="cor-tab" aria-current={active === "ideas" ? "page" : undefined}>
+            Ideas
           </Link>
           <Link href="/uso" className="cor-tab" aria-current={active === "uso" ? "page" : undefined}>
             Uso
@@ -50,4 +54,11 @@ export function Shell({
       {wide ? children : <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-6 pb-16 sm:px-8">{children}</div>}
     </div>
   );
+}
+
+/** What waits on the owner across projects, and the page of the first project where something does. */
+export function waitingOf(projects: ProjectRow[]): { count: number; href: string } | null {
+  const first = projects.find((p) => p.data.te_toca.count > 0);
+  if (!first) return null;
+  return { count: projects.reduce((n, p) => n + p.data.te_toca.count, 0), href: `/p/${first.slug}#te-toca` };
 }
