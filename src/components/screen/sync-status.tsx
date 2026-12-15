@@ -14,21 +14,20 @@ const getTick = () => Math.floor(Date.now() / TICK_MS);
 const getServerTick = () => null;
 
 /**
- * «Foto de Plania hace X min» in grey, or after 10 minutes without a sync
- * «Plania local sin conexión desde las HH:MM» in orange. Rendered in the browser so the
- * hour is in the viewer's time zone; it ticks on its own between the 20 s refreshes.
+ * Plania's live clock, for Light: the violet light and «Foto de Plania hace X min», or after 10 minutes without a
+ * sync the amber light and «Plania local sin conexión desde las HH:MM». Rendered in the browser so the hour is in
+ * the viewer's time zone; it ticks on its own between the 20 s refreshes.
  */
 export function SyncStatus({ lastSyncAt }: { lastSyncAt: string | null }) {
   const tick = useSyncExternalStore(subscribe, getTick, getServerTick);
-  if (tick === null) return <p className="h-5 text-sm" aria-hidden />;
+  if (tick === null) return <span className="cor-clock" aria-hidden />;
 
   const f = freshness(lastSyncAt, tick * TICK_MS);
+  const stale = f.kind !== "fresh";
   return (
-    <p
-      className={cn("h-5 text-sm", f.kind === "stale" ? "font-medium text-te-toca" : "text-muted-foreground")}
-      role={f.kind === "stale" ? "status" : undefined}
-    >
+    <span className={cn("cor-clock", stale && "stale")} role={f.kind === "stale" ? "status" : undefined}>
+      <span aria-hidden className={cn("cor-live", stale && "stale")} />
       {freshnessLabel(f)}
-    </p>
+    </span>
   );
 }

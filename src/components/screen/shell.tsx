@@ -1,22 +1,53 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { SignOutButton } from "@/components/auth/auth-buttons";
+import { SyncStatus } from "./sync-status";
 
-export function Shell({ children }: { children: ReactNode }) {
+/**
+ * Plania's Compañía frame: the global header (the name, the places, the live light, what waits on the owner in
+ * amber) over a near-black floor. `wide` pages (the stream) run edge to edge; the rest keep a reading width.
+ */
+export function Shell({
+  children,
+  active,
+  lastSyncAt,
+  waiting,
+  wide = false,
+}: {
+  children: ReactNode;
+  active?: "corriente" | "uso";
+  /** When given, the header shows how fresh Plania's last snapshot is. */
+  lastSyncAt?: string | null;
+  /** Things waiting on the owner across projects, and where the first one is. */
+  waiting?: { count: number; href: string } | null;
+  wide?: boolean;
+}) {
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pb-16 sm:px-6">
-      <header className="flex items-center justify-between py-4">
-        <Link href="/" className="text-sm font-semibold tracking-tight">
-          Plania <span className="text-muted-foreground">Light</span>
-        </Link>
-        <nav className="flex items-center gap-1">
-          <Link href="/uso" className="px-2 text-sm text-muted-foreground hover:text-foreground">
+    <div className="cor">
+      <header className="cor-head">
+        <nav className="cor-head-left" aria-label="Plania Light">
+          <Link href="/" className="cor-head-name">
+            Plania <span>Light</span>
+          </Link>
+          <Link href="/" className="cor-tab" aria-current={active === "corriente" ? "page" : undefined}>
+            Corriente
+          </Link>
+          <Link href="/uso" className="cor-tab" aria-current={active === "uso" ? "page" : undefined}>
             Uso
           </Link>
-          <SignOutButton />
         </nav>
+        <div className="cor-head-right">
+          {lastSyncAt !== undefined && <SyncStatus lastSyncAt={lastSyncAt} />}
+          {waiting && waiting.count > 0 && (
+            <Link href={waiting.href} className="cor-btn amber">
+              <span aria-hidden className="cor-you flat" />
+              {waiting.count === 1 ? "1 te espera" : `${waiting.count} te esperan`}
+            </Link>
+          )}
+          <SignOutButton variant="quiet" />
+        </div>
       </header>
-      {children}
+      {wide ? children : <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-6 pb-16 sm:px-8">{children}</div>}
     </div>
   );
 }

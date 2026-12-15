@@ -60,17 +60,21 @@ export function SignInForm() {
   );
 }
 
-export function SignOutButton({ variant = "ghost" }: { variant?: "ghost" | "outline" }) {
+export function SignOutButton({ variant = "ghost" }: { variant?: "ghost" | "outline" | "quiet" }) {
   const router = useRouter();
+  const signOut = async () => {
+    await authClient.signOut();
+    router.replace("/login");
+  };
+  if (variant === "quiet") {
+    return (
+      <button type="button" className="cor-btn quiet small" onClick={signOut}>
+        Salir
+      </button>
+    );
+  }
   return (
-    <Button
-      variant={variant}
-      size="sm"
-      onClick={async () => {
-        await authClient.signOut();
-        router.replace("/login");
-      }}
-    >
+    <Button variant={variant} size="sm" onClick={signOut}>
       Salir
     </Button>
   );

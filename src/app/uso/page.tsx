@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { NoAccess } from "@/components/auth/no-access";
 import { LocalTime, RelativeTime } from "@/components/screen/local-time";
@@ -36,14 +35,11 @@ async function UsageContent() {
   const headroom = estimateHeadroom(u);
 
   return (
-    <Shell>
+    <Shell active="uso">
       <main className="flex flex-col gap-8">
         <section className="flex flex-col gap-2 pt-2">
-          <Link href="/" className="text-sm text-muted-foreground hover:text-foreground">
-            ← Proyectos
-          </Link>
-          <h1 className="text-2xl font-semibold sm:text-3xl">Uso</h1>
-          <p className="text-sm text-muted-foreground">Lo que Light gasta de sus propios límites y de los planes gratuitos.</p>
+          <h1 className="cor-h1">Uso</h1>
+          <p className="cor-text">Lo que Light gasta de sus propios límites y de los planes gratuitos.</p>
         </section>
 
         <div className="grid gap-8 md:grid-cols-2">
@@ -167,7 +163,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <h2 className="text-sm font-semibold">{title}</h2>
+      <h2 className="cor-label">{title}</h2>
       {children}
     </section>
   );

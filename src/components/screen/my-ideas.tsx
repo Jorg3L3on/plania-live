@@ -24,20 +24,20 @@ export function MyIdeas({
   projects: ProjectRow[];
   showProject?: boolean;
 }) {
-  if (ideas.length === 0) return <p className="text-sm text-muted-foreground">Aún no has dejado ideas.</p>;
+  if (ideas.length === 0) return <p className="cor-text py-3">Aún no has dejado ideas.</p>;
   const titles = new Map(projects.map((p) => [p.slug, p.title]));
   return (
-    <ul className="divide-y">
+    <ul className="cor-list">
       {ideas.map((idea) => {
         const stage = stageOf(idea, projects);
         const waiting = idea.status === "pending" || idea.status === "delivered";
         return (
-          <li key={idea.id} className="flex items-start gap-3 py-2.5">
+          <li key={idea.id} className="flex items-start gap-3 py-3">
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <p className={cn("text-sm break-words whitespace-pre-line", idea.status === "discarded" && "text-muted-foreground line-through")}>
+              <p className={cn("text-sm break-words whitespace-pre-line", idea.status === "discarded" && "cor-muted line-through")}>
                 {idea.text}
               </p>
-              <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
+              <p className="cor-cap flex flex-wrap items-baseline gap-x-2">
                 {showProject && <span>{titles.get(idea.projectSlug) ?? idea.projectSlug}</span>}
                 <span>
                   <LocalTime iso={idea.createdAt.toISOString()} withDate />
@@ -45,18 +45,11 @@ export function MyIdeas({
                 {idea.source === "mcp" && <span>desde Claude</span>}
               </p>
             </div>
-            <span
-              className={cn(
-                "shrink-0 rounded-full px-2.5 py-0.5 text-xs ring-1",
-                waiting && "text-te-toca ring-te-toca/40",
-                idea.status === "accepted" && "text-foreground ring-border",
-                idea.status === "discarded" && "text-muted-foreground ring-border",
-              )}
-            >
+            <span className={cn("cor-state mt-0.5 shrink-0", waiting && "amber", idea.status === "accepted" && "live")}>
               {idea.status === "accepted" && idea.planiaKey ? (
                 <>
-                  en Plania como <span className="font-mono">{idea.planiaKey}</span>
-                  {stage && <span className="text-muted-foreground"> · {stage}</span>}
+                  en Plania · <span className="cor-key">{idea.planiaKey}</span>
+                  {stage && <> · {stage}</>}
                 </>
               ) : (
                 ideaStateLabel(idea)

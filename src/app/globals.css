@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./corriente.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -53,21 +54,21 @@
 }
 
 :root {
-  /* Plania is dark-only: one palette, no light theme. */
+  /* Plania is dark-only: one palette, no light theme. Base colours follow corriente.css (Plania's Compañía). */
   color-scheme: dark;
   --radius: 0.625rem;
-  --background: oklch(0.16 0.008 285);
-  --foreground: oklch(0.96 0.004 285);
-  --card: oklch(0.2 0.01 285);
+  --background: #050507;
+  --foreground: #f4f4f6;
+  --card: #0c0c10;
   --card-foreground: oklch(0.96 0.004 285);
-  --popover: oklch(0.22 0.012 285);
+  --popover: #121218;
   --popover-foreground: oklch(0.96 0.004 285);
   --primary: oklch(0.92 0.004 285);
   --primary-foreground: oklch(0.2 0.01 285);
   --secondary: oklch(0.26 0.012 285);
   --secondary-foreground: oklch(0.96 0.004 285);
-  --muted: oklch(0.26 0.012 285);
-  --muted-foreground: oklch(0.66 0.012 285);
+  --muted: #121218;
+  --muted-foreground: #9a9aa6;
   --accent: oklch(0.27 0.014 285);
   --accent-foreground: oklch(0.96 0.004 285);
   --destructive: oklch(0.704 0.191 22.216);
@@ -88,9 +89,9 @@
   --sidebar-border: oklch(1 0 0 / 9%);
   --sidebar-ring: oklch(0.6 0.15 295);
   /* Plania tokens: orange = waiting on the owner («te toca»), purple = in progress. */
-  --te-toca: oklch(0.76 0.16 55);
+  --te-toca: #ffb454;
   --te-toca-foreground: oklch(0.2 0.04 55);
-  --in-progress: oklch(0.68 0.19 295);
+  --in-progress: #a78bfa;
   --in-progress-foreground: oklch(0.98 0 0);
   --rail: oklch(0.38 0.012 285);
 }
