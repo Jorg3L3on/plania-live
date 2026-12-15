@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { lt, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { rateLimit } from "@/db/schema";
 
@@ -25,12 +25,18 @@ export function decide(
 }
 
 /**
- * Fixed-window counter in Postgres, one atomic upsert per request (works on the Neon HTTP
- * driver and across serverless instances). `last_request` holds the window start for these keys.
+ * The longest window any key uses (`ideas:day`, `stat:syncs`). A row whose window started
+ * before this is expired whatever its key, so it can be deleted (`pruneRateLimits`).
  */
-export async function hitRateLimit(db: Db, key: string, rule: RateLimitRule, now = Date.now()): Promise<RateLimitResult> {
+export const RATE_LIMIT_MAX_WINDOW_MS = 86_400_000;
+
+/**
+ * The upsert behind `hitRateLimit`, as a query (so `applySnapshot` can put it in its batch).
+ * `last_request` holds the window start for these keys.
+ */
+export function rateLimitUpsert(db: Db, key: string, rule: RateLimitRule, now: number) {
   const expired = sql`${rateLimit.lastRequest} <= ${now - rule.windowMs}`;
-  const [row] = await db
+  return db
     .insert(rateLimit)
     .values({ id: randomUUID(), key, count: 1, lastRequest: now })
     .onConflictDoUpdate({
@@ -41,7 +47,24 @@ export async function hitRateLimit(db: Db, key: string, rule: RateLimitRule, now
       },
     })
     .returning({ count: rateLimit.count, windowStart: rateLimit.lastRequest });
+}
+
+/**
+ * Fixed-window counter in Postgres, one atomic upsert per request (works on the Neon HTTP
+ * driver and across serverless instances).
+ */
+export async function hitRateLimit(db: Db, key: string, rule: RateLimitRule, now = Date.now()): Promise<RateLimitResult> {
+  const [row] = await rateLimitUpsert(db, key, rule, now);
   return decide(row, rule, now);
+}
+
+/**
+ * Deletes counters whose window ended (every key's window is at most a day; Better Auth's own
+ * keys use 10 s and store the last request time, which is older still). Keeps `rate_limit`
+ * from growing with every new IP. Runs with each sync.
+ */
+export function pruneRateLimits(db: Db, now: number) {
+  return db.delete(rateLimit).where(lt(rateLimit.lastRequest, now - RATE_LIMIT_MAX_WINDOW_MS));
 }
 
 /** Vercel sets x-forwarded-for to the real client address; first entry wins. */

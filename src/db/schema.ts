@@ -69,6 +69,8 @@ export const syncState = pgTable("sync_state", {
   totals: jsonb("totals").$type<{ in_review: number; open: number; done: number }>(),
   headline: jsonb("headline").$type<{ primary: string; waiting: string }>(),
   counts: jsonb("counts").$type<{ projects: number; activity: number }>(),
+  /** Accepted snapshots since the table was created (for the usage page). */
+  syncCount: integer("sync_count").notNull().default(0),
 });
 
 /**

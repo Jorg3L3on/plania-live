@@ -40,7 +40,7 @@ export function MyIdeas({
               <p className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
                 {showProject && <span>{titles.get(idea.projectSlug) ?? idea.projectSlug}</span>}
                 <span>
-                  <LocalTime iso={idea.createdAt.toISOString()} />
+                  <LocalTime iso={idea.createdAt.toISOString()} withDate />
                 </span>
                 {idea.source === "mcp" && <span>desde Claude</span>}
               </p>

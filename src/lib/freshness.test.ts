@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { freshness, freshnessLabel, STALE_AFTER_MS } from "./freshness";
+import { formatWhen, freshness, freshnessLabel, relativeTime, STALE_AFTER_MS } from "./freshness";
 
 const last = new Date("2026-12-14T15:04:30Z");
 const at = (ms: number) => last.getTime() + ms;
@@ -40,5 +40,32 @@ describe("freshnessLabel", () => {
     expect(freshnessLabel({ kind: "stale", since: last }, "America/Mexico_City")).toBe(
       "Plania local sin conexión desde las 09:04",
     );
+  });
+});
+
+describe("formatWhen", () => {
+  const now = new Date("2026-12-14T15:00:00Z");
+  it("shows only the time for today", () => {
+    expect(formatWhen(new Date("2026-12-14T09:05:00Z"), now, "UTC")).toBe("09:05");
+  });
+  it("adds the date for another day, and the year for another year", () => {
+    expect(formatWhen(new Date("2026-12-12T09:05:00Z"), now, "UTC")).toBe("12 dic, 09:05");
+    expect(formatWhen(new Date("2025-12-12T09:05:00Z"), now, "UTC")).toBe("12 dic 2025, 09:05");
+  });
+  it("uses the viewer's day, not UTC's", () => {
+    // 23:30 in Mexico City on the 13th is 05:30 UTC on the 14th.
+    expect(formatWhen(new Date("2026-12-14T05:30:00Z"), now, "America/Mexico_City")).toBe("13 dic, 23:30");
+  });
+});
+
+describe("relativeTime", () => {
+  const now = Date.parse("2026-12-14T15:00:00Z");
+  it("reads in Spanish", () => {
+    expect(relativeTime(new Date(now - 20_000), now)).toBe("ahora");
+    expect(relativeTime(new Date(now + 60_000), now)).toBe("ahora");
+    expect(relativeTime(new Date(now - 3 * 60_000), now)).toBe("hace 3 min");
+    expect(relativeTime(new Date(now - 2 * 3_600_000), now)).toBe("hace 2 h");
+    expect(relativeTime(new Date(now - 30 * 3_600_000), now)).toBe("hace 1 día");
+    expect(relativeTime(new Date(now - 4 * 86_400_000), now)).toBe("hace 4 días");
   });
 });

@@ -1,0 +1,1 @@
+ALTER TABLE "sync_state" ADD COLUMN "sync_count" integer DEFAULT 0 NOT NULL;
