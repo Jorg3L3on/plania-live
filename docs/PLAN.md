@@ -94,4 +94,23 @@ Fase 4 (rama `jl/phase4-ideas-a6439a`):
 - `/api/sync` separado en `src/server/sync-route.ts` (`createSyncRoute`, mismas reglas) para probar el ida y vuelta de ideas con peticiones firmadas (`sync-ideas.test.ts`). Las transiciones de estado (`UPDATE_ALLOWED_FROM`) se comparten entre el SQL y el test.
 - Sin migración nueva: la tabla `ideas` ya existía (`0000`).
 
-Pendiente: crear la OAuth App de GitHub, las variables en Vercel y `pnpm db:migrate` en Neon (incluye `0002`); probar la conexión real desde claude.ai y Claude Code (pasos en `docs/MCP.md`); probar la bandeja en el teléfono con Plania real (tarjeta «Llegó de Plania Light» en el repo de Plania); fase 5 (pulido).
+Fase 5 (rama `jl/phase5-polish-d851f7`):
+
+- Feed: «Actividad» en `/p/[slug]` (30 eventos, el más nuevo primero, «hace 3 min» que se actualiza solo y fecha exacta al pasar el cursor) y «Actividad reciente» (8) en `/` junto a «Mis ideas» (`src/components/screen/activity-feed.tsx`).
+- `/uso`, solo el dueño (enlace «Uso» en la cabecera; `src/server/usage.ts`): syncs en total (`sync_state.sync_count`, migración `0003`) y en las últimas 24 h (contador `stat:syncs`), ideas de la ventana de 24 h sobre 20 y cuándo se reinicia, peticiones rechazadas en la ventana abierta de cada límite (sync, MCP, ideas), filas por tabla, tamaño de la base y holgura aproximada frente a Vercel Hobby y Neon Free.
+- Límites gratuitos consultados el 2026-12-14 en vercel.com/docs/plans/hobby y neon.com/docs/introduction/plans (constante `FREE_TIERS`): Vercel Hobby 1 M invocaciones, 4 h de CPU activa y 100 GB de transferencia al mes, sin poder comprar más (al pasarse, la función se corta hasta 30 días); Neon Free 1 GB por proyecto, 100 CU-h y 5 GB de salida al mes, suspensión tras 5 min sin uso (al pasarse, se suspende el cómputo o se rechazan escrituras).
+- Almacenamiento acotado: la actividad se reemplaza en cada sync (máximo 300 filas, también recortado en Light) y cada sync borra las filas de `rate_limit` cuya ventana acabó hace más de 24 h.
+- «Mis ideas» muestra la fecha cuando la idea no es de hoy («12 dic, 14:05»).
+- Pruebas con Postgres real: `@electric-sql/pglite` (dev) y `src/db/test-db.ts` aplican las migraciones de `drizzle/`; `src/server/db-queries.test.ts` ejecuta `applySnapshot`, la bandeja (`ideas-db.ts`), el limitador y `/uso`. `Db` es cualquier `PgDatabase` con el esquema y `runBatch` usa `batch` en Neon y una transacción en PGlite.
+- Errores: `/api/sync` responde `503 storage_unavailable` si la base falla, sin repetir el error; «Dejar idea» y «Borrar» avisan en español y conservan el texto; 404 en español. `noindex` sigue en todas las páginas (metadata del layout y cabecera `X-Robots-Tag`).
+
+Aviso de cómputo en Neon: Plania manda un latido cada 5 min y Neon Free se suspende tras 5 min sin uso, así que con Plania encendida todo el día la base casi no duerme: ~0,25 CU × 720 h ≈ 180 CU-h al mes, por encima de las 100 incluidas. `/uso` muestra esta cota. Si se acerca, subir el latido a 10 min o más en el job `light-sync` de Plania.
+
+## Pendiente para el dueño
+
+1. **Neon:** crear el proyecto (o la integración Vercel ↔ Neon) y correr `pnpm db:migrate` con `DATABASE_URL` en `.env.local`; aplica `0000`–`0003`.
+2. **GitHub:** OAuth App con callback `<BETTER_AUTH_URL>/api/auth/callback/github`.
+3. **Vercel:** variables `DATABASE_URL`, `PLANIA_LIGHT_SECRET`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (dominio de producción, no de preview), `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `ALLOWED_GITHUB_USER_ID` (ver `.env.example`).
+4. **Plania local:** el mismo `PLANIA_LIGHT_SECRET` y la URL de Light en el job `light-sync`; tarjeta «Llegó de Plania Light» en Te toca.
+5. **Claude:** añadir `<BETTER_AUTH_URL>/api/mcp` como custom connector en claude.ai y en Claude Code (pasos en `docs/MCP.md`).
+6. **Probar en real:** login en el teléfono, que `/` y `/p/[slug]` muestren lo mismo que Plania local, el aviso sin conexión a los 10 min, una idea de ida y vuelta (pantalla y `add_idea`), y `/uso` tras un día de uso.
