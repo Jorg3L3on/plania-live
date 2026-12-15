@@ -1,0 +1,303 @@
+/**
+ * The /api/mcp door end to end, in process: a memory-backed Better Auth instance with the
+ * real plugin configuration, the real MCP handler and fixture data. No network, no Neon.
+ */
+import { createHash, createHmac, randomBytes } from "node:crypto";
+import { memoryAdapter } from "better-auth/adapters/memory";
+import { getAuthTables } from "better-auth/db";
+import { beforeAll, describe, expect, it } from "vitest";
+import { authSchema } from "@/db/schema";
+import { mcpResourceUrl } from "@/lib/auth-config";
+import { buildAuth, type Auth } from "@/lib/auth-options";
+import { FIXTURE_NOW, fixtureReader } from "./fixtures";
+import { createMcpRoute } from "./handler";
+
+const ORIGIN = "http://localhost:3000";
+const MCP_URL = `${ORIGIN}/api/mcp`;
+const CLAUDE_CALLBACK = "https://claude.ai/api/mcp/auth_callback";
+const OWNER_GITHUB_ID = "12345";
+const SECRET = "test-secret-".padEnd(48, "x");
+
+const env = {
+  BETTER_AUTH_URL: ORIGIN,
+  BETTER_AUTH_SECRET: SECRET,
+  ALLOWED_GITHUB_USER_ID: OWNER_GITHUB_ID,
+  NODE_ENV: "test",
+} as NodeJS.ProcessEnv;
+
+let auth: Auth;
+let route: (request: Request) => Promise<Response>;
+let ownerCookie: string;
+let strangerCookie: string;
+const owners = new Set<string>();
+
+async function sessionCookie(githubId: string, email: string): Promise<{ cookie: string; userId: string }> {
+  const ctx = await auth.$context;
+  // Written straight to the store: the sign-in gate (validateUserInfo) is GitHub OAuth only.
+  // A "stranger" stands for a user left over after ALLOWED_GITHUB_USER_ID changed.
+  const now = new Date();
+  const user = await ctx.adapter.create<{ id: string }>({
+    model: "user",
+    data: { email, name: email, emailVerified: true, createdAt: now, updatedAt: now },
+  });
+  await ctx.internalAdapter.linkAccount({ userId: user.id, providerId: "github", accountId: githubId });
+  const session = await ctx.internalAdapter.createSession(user.id);
+  const sig = createHmac("sha256", SECRET).update(session.token).digest("base64");
+  return { cookie: `better-auth.session_token=${encodeURIComponent(`${session.token}.${sig}`)}`, userId: user.id };
+}
+
+const call = (path: string, init?: RequestInit) => auth.handler(new Request(`${ORIGIN}${path}`, init));
+
+function pkce() {
+  const verifier = randomBytes(32).toString("base64url");
+  const challenge = createHash("sha256").update(verifier).digest("base64url");
+  return { verifier, challenge };
+}
+
+async function registerClient(redirectUris: string[]): Promise<string> {
+  const res = await call("/api/auth/oauth2/register", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      client_name: "Test MCP client",
+      redirect_uris: redirectUris,
+      token_endpoint_auth_method: "none",
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+    }),
+  });
+  expect(res.status, await res.clone().text()).toBeLessThan(300);
+  return (await res.json()).client_id;
+}
+
+function authorizeUrl(clientId: string, redirectUri: string, challenge: string) {
+  const q = new URLSearchParams({
+    response_type: "code",
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    scope: "plania:read offline_access",
+    state: "st",
+    code_challenge: challenge,
+    code_challenge_method: "S256",
+    resource: MCP_URL,
+  });
+  return `/api/auth/oauth2/authorize?${q}`;
+}
+
+/** Runs authorize → consent → token for a session cookie; returns the token response. */
+async function getTokens(cookie: string, redirectUri = CLAUDE_CALLBACK) {
+  const clientId = await registerClient([redirectUri]);
+  const { verifier, challenge } = pkce();
+
+  const authz = await call(authorizeUrl(clientId, redirectUri, challenge), { headers: { cookie } });
+  const consentLocation = authz.headers.get("location");
+  expect(consentLocation, await authz.clone().text()).toContain("/consent?");
+  const oauthQuery = new URL(consentLocation!, ORIGIN).search.slice(1);
+
+  const consent = await call("/api/auth/oauth2/consent", {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie },
+    body: JSON.stringify({ accept: true, oauth_query: oauthQuery }),
+  });
+  const consentBody = await consent.json();
+  const code = new URL(consentBody.url).searchParams.get("code");
+  expect(code, JSON.stringify(consentBody)).toBeTruthy();
+
+  const token = await call("/api/auth/oauth2/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      code: code!,
+      redirect_uri: redirectUri,
+      client_id: clientId,
+      code_verifier: verifier,
+      resource: MCP_URL,
+    }),
+  });
+  const body = await token.json();
+  expect(token.status, JSON.stringify(body)).toBe(200);
+  return body as { access_token: string; refresh_token?: string; token_type: string };
+}
+
+function mcpRequest(body: object, token?: string) {
+  return new Request(MCP_URL, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "mcp-protocol-version": "2025-06-18",
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+/** JSON or a single SSE `data:` frame. */
+async function readRpc(res: Response) {
+  const text = await res.text();
+  const data = text.trimStart().startsWith("{") ? text : text.split("\n").find((l) => l.startsWith("data:"))?.slice(5);
+  return JSON.parse(data ?? "null");
+}
+
+beforeAll(async () => {
+  auth = buildAuth(memoryAdapter(Object.fromEntries(Object.keys(authSchema).map((k) => [k, []]))), env);
+  route = createMcpRoute({
+    auth,
+    resource: mcpResourceUrl(env),
+    reader: fixtureReader(),
+    isOwner: async (userId) => owners.has(userId),
+    now: () => FIXTURE_NOW,
+  });
+  const owner = await sessionCookie(OWNER_GITHUB_ID, "owner@example.com");
+  owners.add(owner.userId);
+  ownerCookie = owner.cookie;
+  strangerCookie = (await sessionCookie("999", "stranger@example.com")).cookie;
+});
+
+describe("Drizzle schema", () => {
+  it("has a table for every model Better Auth uses", () => {
+    expect(Object.keys(authSchema).sort()).toEqual(Object.keys(getAuthTables(auth.options)).sort());
+  });
+});
+
+describe("without a token", () => {
+  it("answers 401 with a Bearer challenge pointing at the protected-resource metadata", async () => {
+    const res = await route(mcpRequest({ jsonrpc: "2.0", id: 1, method: "tools/list" }));
+    expect(res.status).toBe(401);
+    const challenge = res.headers.get("www-authenticate") ?? "";
+    expect(challenge).toMatch(/^Bearer /);
+    expect(challenge).toContain(`resource_metadata="${ORIGIN}/.well-known/oauth-protected-resource/api/mcp"`);
+    expect(challenge).toContain('scope="plania:read offline_access"');
+  });
+
+  it("ignores a session cookie", async () => {
+    const req = mcpRequest({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+    req.headers.set("cookie", ownerCookie);
+    expect((await route(req)).status).toBe(401);
+  });
+
+  it("rejects a token that isn't one", async () => {
+    const res = await route(mcpRequest({ jsonrpc: "2.0", id: 1, method: "tools/list" }, "not-a-jwt"));
+    expect(res.status).toBe(401);
+    expect(res.headers.get("www-authenticate")).toContain('error="invalid_token"');
+  });
+
+  it("is rate limited before anything else", async () => {
+    const limited = createMcpRoute({
+      auth,
+      resource: MCP_URL,
+      reader: fixtureReader(),
+      isOwner: async () => true,
+      rateLimit: async () => ({ ok: false, retryAfterS: 7 }),
+    });
+    const res = await limited(mcpRequest({ jsonrpc: "2.0", id: 1, method: "tools/list" }));
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBe("7");
+  });
+});
+
+describe("discovery", () => {
+  it("serves protected-resource metadata at the path the 401 names, and at the root", async () => {
+    for (const path of ["/.well-known/oauth-protected-resource/api/mcp", "/.well-known/oauth-protected-resource"]) {
+      const res = await call(path);
+      expect(res.status, path).toBe(200);
+      const meta = await res.json();
+      expect(meta.resource).toBe(MCP_URL);
+      expect(meta.authorization_servers[0]).toBe(`${ORIGIN}/api/auth`);
+      expect(meta.scopes_supported).toEqual(["plania:read"]);
+    }
+  });
+
+  it("serves authorization-server metadata that Claude can use", async () => {
+    const res = await call("/.well-known/oauth-authorization-server/api/auth");
+    expect(res.status).toBe(200);
+    const meta = await res.json();
+    expect(meta.issuer).toBe(`${ORIGIN}/api/auth`);
+    expect(meta.authorization_endpoint).toBe(`${ORIGIN}/api/auth/oauth2/authorize`);
+    expect(meta.token_endpoint).toBe(`${ORIGIN}/api/auth/oauth2/token`);
+    expect(meta.code_challenge_methods_supported).toEqual(["S256"]);
+    expect(meta.client_id_metadata_document_supported).toBe(true);
+    expect(meta.token_endpoint_auth_methods_supported).toContain("none");
+    // Dynamic registration stays available as a fallback for clients without CIMD.
+    expect(meta.registration_endpoint).toBe(`${ORIGIN}/api/auth/oauth2/register`);
+  });
+});
+
+describe("authorization", () => {
+  it("sends a visitor without a session to Light's sign-in page", async () => {
+    const clientId = await registerClient([CLAUDE_CALLBACK]);
+    const res = await call(authorizeUrl(clientId, CLAUDE_CALLBACK, pkce().challenge));
+    expect(res.headers.get("location")).toMatch(/^\/login\?|^http:\/\/localhost:3000\/login\?/);
+  });
+
+  it("refuses a redirect URI outside Claude's callback and loopback", async () => {
+    const evil = "https://evil.example/callback";
+    const clientId = await registerClient([evil]);
+    const res = await call(authorizeUrl(clientId, evil, pkce().challenge), { headers: { cookie: ownerCookie } });
+    expect(res.headers.get("location") ?? "").not.toContain("evil.example");
+    expect(res.headers.get("location") ?? "").not.toContain("/consent");
+  });
+
+  it("accepts Claude Code's loopback callback on any port", async () => {
+    const clientId = await registerClient(["http://127.0.0.1/callback"]);
+    const res = await call(authorizeUrl(clientId, "http://127.0.0.1:53682/callback", pkce().challenge), {
+      headers: { cookie: ownerCookie },
+    });
+    expect(res.headers.get("location")).toContain("/consent?");
+  });
+
+  it("issues an access token for the MCP URL through a form-encoded token request", async () => {
+    const tokens = await getTokens(ownerCookie);
+    expect(tokens.token_type.toLowerCase()).toBe("bearer");
+    expect(tokens.refresh_token).toBeTruthy();
+    const payload = JSON.parse(Buffer.from(tokens.access_token.split(".")[1], "base64url").toString());
+    expect(payload.aud === MCP_URL || (Array.isArray(payload.aud) && payload.aud.includes(MCP_URL))).toBe(true);
+    expect(payload.iss).toBe(`${ORIGIN}/api/auth`);
+  });
+});
+
+describe("with a token", () => {
+  let ownerToken: string;
+  beforeAll(async () => {
+    ownerToken = (await getTokens(ownerCookie)).access_token;
+  });
+
+  it("lists exactly the five read tools, all marked read-only", async () => {
+    const res = await route(mcpRequest({ jsonrpc: "2.0", id: 1, method: "tools/list" }, ownerToken));
+    expect(res.status).toBe(200);
+    const { result } = await readRpc(res);
+    const tools = result.tools as { name: string; annotations?: { readOnlyHint?: boolean } }[];
+    expect(tools.map((t) => t.name).sort()).toEqual(
+      ["get_project", "list_projects", "recent_activity", "sync_status", "whats_running"].sort(),
+    );
+    for (const t of tools) expect(t.annotations?.readOnlyHint, t.name).toBe(true);
+  });
+
+  it("answers a tool call with snapshot_at", async () => {
+    const res = await route(
+      mcpRequest({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "sync_status", arguments: {} } }, ownerToken),
+    );
+    const { result } = await readRpc(res);
+    const body = JSON.parse(result.content[0].text);
+    expect(body.snapshot_at).toBe("2026-12-14T11:55:00.000Z");
+    expect(body.current).toBe(true);
+  });
+
+  it("refuses a token whose user is not the allowed GitHub account", async () => {
+    const strangerToken = (await getTokens(strangerCookie)).access_token;
+    const res = await route(mcpRequest({ jsonrpc: "2.0", id: 3, method: "tools/list" }, strangerToken));
+    expect(res.status).toBe(403);
+  });
+
+  it("refuses a token issued for another resource", async () => {
+    const other = createMcpRoute({
+      auth,
+      resource: `${ORIGIN}/api/other`,
+      reader: fixtureReader(),
+      isOwner: async () => true,
+    });
+    const res = await other(mcpRequest({ jsonrpc: "2.0", id: 4, method: "tools/list" }, ownerToken));
+    expect(res.status).toBe(401);
+  });
+});

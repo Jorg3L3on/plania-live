@@ -73,9 +73,17 @@ Hecho en la configuración inicial: app Next.js (React 19, Tailwind 4), esquema 
 Fase 2 (rama `jl/phase2-screen-5fa607`):
 
 - shadcn/ui (Radix) con tema oscuro de Plania: naranja `te-toca` para lo que espera al dueño, morado `in-progress` para lo que está en curso (`src/app/globals.css`).
-- Better Auth en `src/lib/auth.ts`: solo GitHub, un único ID numérico (`ALLOWED_GITHUB_USER_ID`) comprobado al entrar (`user.validateUserInfo`) y en cada página (`src/server/viewer.ts`); cookie segura de 30 días; límite de peticiones de Better Auth en Postgres. Tablas `user`, `session`, `account`, `verification`, `rate_limit` (migración `0001`). La fase 3 añade `mcp()`/`cimd()` en `plugins()` de ese mismo archivo.
+- Better Auth en `src/lib/auth.ts`: solo GitHub, un único ID numérico (`ALLOWED_GITHUB_USER_ID`) comprobado al entrar (`user.validateUserInfo`) y en cada página (`src/server/viewer.ts`); cookie segura de 30 días; límite de peticiones de Better Auth en Postgres. Tablas `user`, `session`, `account`, `verification`, `rate_limit` (migración `0001`).
 - Pantalla `/`: titular de dos líneas, totales, fila por proyecto con las siete columnas, «En pausa», «Te toca · N» con títulos y «Respóndela en Plania», «Foto de Plania hace X min» / «Plania local sin conexión desde las HH:MM» (a los 10 min), estado vacío, «Actualiza Plania Light», refresco cada 20 s. En el teléfono, tarjetas con la columna más avanzada.
 - `/p/[slug]`: iniciativas abiertas, ideas por etapa, quién trabaja, PRs abiertos, Te toca.
 - `/api/sync`: 30 peticiones/min por IP (Postgres) y registro de la versión del contrato cuando no coincide.
 
-Pendiente: crear la OAuth App de GitHub, las variables en Vercel y `pnpm db:migrate` en Neon; MCP (fase 3); UI de ideas (fase 4).
+Fase 3 (rama `jl/phase3-mcp-07ed02`):
+
+- Better Auth 1.7.30: `jwt()` + `mcp()` (`@better-auth/mcp`, que es el proveedor OAuth 2.1) + `cimd()` (`@better-auth/cimd`), en `src/lib/auth-options.ts` (compartido con los tests; `auth.ts` lo ata a Neon). Login en `/login` (GitHub, mismo ID único) y permiso en `/consent`. PKCE S256, tokens JWT con audiencia exactamente `<BETTER_AUTH_URL>/api/mcp`, refresh 30 días con `offline_access`. CIMD preferido; registro dinámico abierto solo como respaldo. Redirecciones permitidas: `https://claude.ai/api/mcp/auth_callback` (y claude.com) y `localhost`/`127.0.0.1` en cualquier puerto (`src/lib/auth-config.ts`).
+- Ocho tablas OAuth nuevas (migración `0002_mcp_oauth`): `jwks`, `oauth_client`, `oauth_resource`, `oauth_client_resource`, `oauth_access_token`, `oauth_refresh_token`, `oauth_consent`, `oauth_client_assertion`. `authSchema` en `src/db/schema.ts` las pasa al adaptador.
+- `/api/mcp` (solo POST): `mcp-handler` 2 (MCP 2026-07-28 y Streamable HTTP 2025 sin sesiones) detrás de `requireMcpAuth`; sin token responde 401 con `WWW-Authenticate: Bearer resource_metadata=".../.well-known/oauth-protected-resource/api/mcp"`. Después comprueba que el usuario del token es la cuenta de GitHub permitida. Límite 120/min por IP (`mcp:<ip>`).
+- Descubrimiento: `/.well-known/oauth-protected-resource[/api/mcp]`, `/.well-known/oauth-authorization-server/api/auth`, `/.well-known/openid-configuration/api/auth` (`src/app/.well-known/`, reenvían a Better Auth).
+- Cinco herramientas de lectura (`src/server/mcp/tools.ts`, `readOnlyHint`, todas con `snapshot_at`): `list_projects`, `get_project`, `whats_running`, `recent_activity`, `sync_status`. `list_ideas` y `add_idea` llegan en la fase 4.
+
+Pendiente: crear la OAuth App de GitHub, las variables en Vercel y `pnpm db:migrate` en Neon (incluye `0002`); probar la conexión real desde claude.ai y Claude Code (pasos en `docs/MCP.md`); UI de ideas y `add_idea`/`list_ideas` (fase 4).

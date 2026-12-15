@@ -18,7 +18,10 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
 
 async function LoginContent({ searchParams }: Pick<PageProps<"/login">, "searchParams">) {
   const [viewer, params] = await Promise.all([getViewer(), searchParams]);
-  if (viewer.access === "owner") redirect("/");
+  // Claude connecting to /api/mcp: Better Auth sent the owner here with a signed OAuth request
+  // (?…&sig=…). Signing in with GitHub on this page resumes that flow (see auth-client.ts).
+  const connecting = typeof params.sig === "string";
+  if (viewer.access === "owner" && !connecting) redirect("/");
 
   // Better Auth sends a rejected GitHub account back here with ?error=no_access (or another code).
   if (viewer.access === "denied" || params.error) {
@@ -33,7 +36,9 @@ async function LoginContent({ searchParams }: Pick<PageProps<"/login">, "searchP
 
   return (
     <div className="flex flex-col items-center gap-3">
-      <p className="max-w-xs text-sm text-muted-foreground">Ventana de solo lectura a Plania.</p>
+      <p className="max-w-xs text-sm text-muted-foreground">
+        {connecting ? "Entra con GitHub para conectar Claude a Plania Light." : "Ventana de solo lectura a Plania."}
+      </p>
       <SignInButton />
     </div>
   );

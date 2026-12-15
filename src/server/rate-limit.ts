@@ -8,6 +8,9 @@ export type RateLimitRule = { limit: number; windowMs: number };
 /** /api/sync: Plania sends at most every 15 s (4/min) plus retries; 30/min per IP leaves room. */
 export const SYNC_RATE_LIMIT: RateLimitRule = { limit: 30, windowMs: 60_000 };
 
+/** /api/mcp: a Claude conversation calls a few tools in a burst; 120/min per IP is plenty. */
+export const MCP_RATE_LIMIT: RateLimitRule = { limit: 120, windowMs: 60_000 };
+
 export type RateLimitResult = { ok: true } | { ok: false; retryAfterS: number };
 
 /** Pure decision, mirrored by the SQL in `hitRateLimit`: a new window starts once the old one has passed. */
