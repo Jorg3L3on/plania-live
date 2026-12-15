@@ -1,30 +1,39 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { ProjectRow } from "@/server/screen-data";
-import { SignOutButton } from "@/components/auth/auth-buttons";
-import { SyncStatus } from "./sync-status";
+import type { ProjectRow, PulseRow } from "@/server/screen-data";
+import { SignOutButton } from "@/components/auth/sign-out-button";
+import { LivePulse } from "./live-pulse";
+import { Palette, PaletteButton } from "./palette";
+import { StaleBanner, SyncStatus } from "./sync-status";
+import { TabBar } from "./tab-bar";
+
+export type Place = "corriente" | "ideas" | "salud";
 
 /**
  * Plania's Compañía frame: the global header (the name, the places, the live light, what waits on the owner in
- * amber) over a near-black floor. `wide` pages (the stream) run edge to edge; the rest keep a reading width.
+ * amber) over a near-black floor, and on a phone a tab bar at the thumb. `wide` pages (the stream) run edge to edge;
+ * the rest keep a reading width. Without `pulse` it is the frame alone: what a page shows while its data loads.
  */
 export function Shell({
   children,
   active,
-  lastSyncAt,
+  pulse,
   waiting,
   wide = false,
 }: {
   children: ReactNode;
-  active?: "corriente" | "ideas" | "uso";
-  /** When given, the header shows how fresh Plania's last snapshot is. */
-  lastSyncAt?: string | null;
-  /** Things waiting on the owner across projects, and where the first one is. */
+  active?: Place;
+  /** The snapshot's vital signs. When given, the header is live and the tab keeps itself current. */
+  pulse?: PulseRow | null;
+  /** Things waiting on the owner on this page, and where the first one is. */
   waiting?: { count: number; href: string } | null;
   wide?: boolean;
 }) {
   return (
     <div className="cor">
+      <a href="#contenido" className="lt-skip">
+        Saltar al contenido
+      </a>
       <header className="cor-head">
         <nav className="cor-head-left" aria-label="Plania Light">
           <Link href="/" className="cor-head-name">
@@ -36,22 +45,33 @@ export function Shell({
           <Link href="/ideas" className="cor-tab" aria-current={active === "ideas" ? "page" : undefined}>
             Ideas
           </Link>
-          <Link href="/uso" className="cor-tab" aria-current={active === "uso" ? "page" : undefined}>
-            Uso
+          <Link href="/salud" className="cor-tab" aria-current={active === "salud" ? "page" : undefined}>
+            Salud
           </Link>
         </nav>
         <div className="cor-head-right">
-          {lastSyncAt !== undefined && <SyncStatus lastSyncAt={lastSyncAt} />}
+          <PaletteButton />
+          {pulse && <SyncStatus lastSyncAt={pulse.syncAt} />}
           {waiting && waiting.count > 0 && (
             <Link href={waiting.href} className="cor-btn amber">
               <span aria-hidden className="cor-you flat" />
               {waiting.count === 1 ? "1 te espera" : `${waiting.count} te esperan`}
             </Link>
           )}
-          <SignOutButton variant="quiet" />
+          {pulse !== undefined && (
+            <span className="lt-out">
+              <SignOutButton />
+            </span>
+          )}
         </div>
       </header>
-      {wide ? children : <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-6 pb-16 sm:px-8">{children}</div>}
+      {pulse && <StaleBanner lastSyncAt={pulse.syncAt} />}
+      {pulse && <LivePulse syncAt={pulse.syncAt} waiting={pulse.waiting} rev={`${pulse.dataAt ?? 0}.${pulse.waiting}.${pulse.ideasAt ?? 0}`} />}
+      <div id="contenido" tabIndex={-1} className={wide ? "flex flex-1 flex-col outline-none" : "mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-6 pb-16 outline-none sm:px-8"}>
+        {children}
+      </div>
+      <Palette />
+      <TabBar active={active} />
     </div>
   );
 }

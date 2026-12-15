@@ -64,7 +64,7 @@ describe("applySnapshot on Postgres", () => {
     );
     const res = await applySnapshot(db, snapshot({}, ["filo"]), T0 + 1000, new Date(T0 + 1000));
 
-    expect(syncResponseSchema.parse(res)).toEqual({ ok: true, schema_version: 1, pending_ideas: [] });
+    expect(syncResponseSchema.parse(res.response)).toEqual({ ok: true, schema_version: 1, pending_ideas: [] });
     expect((await db.select().from(projects)).map((p) => p.slug)).toEqual(["filo"]);
     expect(await db.select().from(activity)).toEqual([]);
     const [state] = await db.select().from(syncState);
@@ -88,13 +88,13 @@ describe("applySnapshot on Postgres", () => {
     const id = added.idea.id;
 
     const first = await applySnapshot(db, snapshot(), T0 + 1000, new Date(T0 + 1000));
-    expect(first.pending_ideas).toEqual([
+    expect(first.response.pending_ideas).toEqual([
       { id, project_slug: "filo", text: "probar con PGlite", source: "screen", created_at: expect.stringMatching(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/) },
     ]);
-    expect(syncResponseSchema.safeParse(first).success).toBe(true);
+    expect(syncResponseSchema.safeParse(first.response).success).toBe(true);
 
     const received = await applySnapshot(db, snapshot({ idea_updates: [{ id, status: "received" }] }), T0 + 2000, new Date(T0 + 2000));
-    expect(received.pending_ideas).toEqual([]);
+    expect(received.response.pending_ideas).toEqual([]);
     expect((await store.list({ limit: 5 }))[0].status).toBe("delivered");
 
     await applySnapshot(db, snapshot({ idea_updates: [{ id, status: "accepted", plania_key: "FIL-60" }] }), T0 + 3000, new Date(T0 + 3000));
@@ -114,10 +114,10 @@ describe("applySnapshot on Postgres", () => {
 
   it("notes a schema mismatch without touching the snapshot", async () => {
     await applySnapshot(db, snapshot(), T0, new Date(T0));
-    await recordSchemaMismatch(db, 2, T0 + 5000);
-    await recordSchemaMismatch(db, "dos", T0 + 6000);
+    await recordSchemaMismatch(db, 2);
+    await recordSchemaMismatch(db, "dos");
     const [state] = await db.select().from(syncState);
-    expect(state).toMatchObject({ lastOk: false, schemaVersion: -1, lastRequestTs: String(T0 + 6000), syncCount: 1 });
+    expect(state).toMatchObject({ lastOk: false, schemaVersion: -1, lastRequestTs: String(T0), syncCount: 1 });
     expect(await db.$count(projects)).toBe(2);
   });
 });

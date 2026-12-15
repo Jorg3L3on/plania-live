@@ -12,7 +12,7 @@ import {
   type IdeaRow,
   type IdeaStore,
 } from "./ideas";
-import type { SyncRouteDeps } from "./sync-route";
+import type { ApplyOutcome, SyncRouteDeps } from "./sync-route";
 
 export type MemoryIdeaStore = IdeaStore & { rows: IdeaRow[]; projects: Set<string> };
 
@@ -56,15 +56,18 @@ export function memoryIdeaStore(opts: { projects?: string[]; clock?: () => Date 
 export function memorySyncStore(store: MemoryIdeaStore, clock: () => Date = () => new Date()) {
   let lastAccepted: number | null = null;
   const state = { lastSyncAt: null as Date | null, schemaVersion: null as unknown };
-  const deps: Pick<SyncRouteDeps, "lastAcceptedMs" | "recordSchemaMismatch" | "applySnapshot"> = {
-    lastAcceptedMs: async () => lastAccepted,
-    async recordSchemaMismatch(version, ts) {
+  const deps: Pick<SyncRouteDeps, "claimRequestTs" | "recordSchemaMismatch" | "applySnapshot"> = {
+    // Same rule as `claimRequestTs` in apply-snapshot.ts: only a newer timestamp wins.
+    async claimRequestTs(ts) {
+      if (lastAccepted !== null && ts <= lastAccepted) return null;
       lastAccepted = ts;
+      return { lastOk: state.lastSyncAt !== null, schemaVersion: null, counts: null, waiting: 0 };
+    },
+    async recordSchemaMismatch(version) {
       state.schemaVersion = version;
     },
-    async applySnapshot(snap: LightSnapshot, ts: number): Promise<SyncResponse> {
+    async applySnapshot(snap: LightSnapshot): Promise<ApplyOutcome> {
       const now = clock();
-      lastAccepted = ts;
       state.lastSyncAt = now;
       state.schemaVersion = snap.schema_version;
       store.projects.clear();
@@ -86,7 +89,8 @@ export function memorySyncStore(store: MemoryIdeaStore, clock: () => Date = () =
           source: r.source,
           created_at: r.createdAt.toISOString(),
         }));
-      return { ok: true, schema_version: SCHEMA_VERSION, pending_ideas: pending };
+      const response: SyncResponse = { ok: true, schema_version: SCHEMA_VERSION, pending_ideas: pending };
+      return { response, fastPath: false, push: null };
     },
   };
   return { deps, state };

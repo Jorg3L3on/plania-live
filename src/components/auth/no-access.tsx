@@ -1,13 +1,14 @@
-import { SignOutButton } from "./auth-buttons";
+import { Door } from "@/components/screen/door";
+import { SignOutButton } from "./sign-out-button";
 
-export function NoAccess({ name }: { name?: string | null }) {
-  return (
-    <div className="mx-auto flex max-w-sm flex-col items-center gap-3 py-24 text-center">
-      <h1 className="text-2xl font-semibold">No tienes acceso</h1>
-      <p className="text-sm text-muted-foreground">
-        {name ? `${name}, esta` : "Esta"} cuenta no puede ver Plania Light.
-      </p>
+/** Signed in, but not as the owner. `bare` when the page already stands inside a door. */
+export function NoAccess({ name, bare = false }: { name?: string | null; bare?: boolean }) {
+  const body = (
+    <>
+      <h1>No tienes acceso</h1>
+      <p className="cor-text">{name ? `${name}, esta` : "Esta"} cuenta no puede ver Plania Light.</p>
       <SignOutButton variant="outline" />
-    </div>
+    </>
   );
+  return bare ? body : <Door>{body}</Door>;
 }

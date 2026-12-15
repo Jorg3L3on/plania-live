@@ -6,9 +6,11 @@
 import { useEffect, useLayoutEffect, useMemo, useState, type CSSProperties } from "react";
 import type { ProjectData } from "@/contract/light-contract";
 import { orbitasOf, statusWord, type Punto } from "@/lib/orbitas";
-import { RAIL_LABELS } from "@/lib/rail";
-import { TE_TOCA_VERBS } from "@/components/screen/stream";
+import { RAIL_LABELS, TE_TOCA_VERBS } from "@/lib/rail";
 import { COLOR, ESTADOS, Leyenda, OWNER_HOT, Sistema, stageFor } from "./sistema";
+
+/** The map's room before it is measured: a 1360 px window with «Ahora» docked. */
+const DEFAULT_BOX = { w: 940, h: 560 };
 
 const PR_WORDS = { open: "abierto", draft: "borrador", merged: "fusionado", closed: "cerrado" } as const;
 const KIND_WORDS: Record<Punto["kind"], string> = { initiative: "Iniciativa", idea: "Idea", toca: "Te toca", run: "Trabajo" };
@@ -66,11 +68,16 @@ export function OrbitasPanel({ data, paused, now }: { data: ProjectData; paused:
   }, [drawer, howto]);
 
   const sheet = !!box && box.w < 720;
+  // Until the box is measured (on the server and in the first paint) the orbits are drawn for a common desktop map
+  // and centred with CSS, so the page arrives with its map instead of an empty frame.
+  const size = box ?? DEFAULT_BOX;
   // The drawer takes the right of a wide map, so the orbits fit the room it leaves.
-  const room = box ? { w: drawer && !sheet ? Math.max(320, box.w - 380) : box.w, h: box.h } : null;
-  const g = room ? stageFor(room.w / room.h) : null;
-  const scale = g && room ? Math.min(room.w / g.w, room.h / g.h) : 1;
-  const cam = g && room ? ({ transform: `translate(${(room.w - g.w * scale) / 2}px, ${(room.h - g.h * scale) / 2}px)` } as CSSProperties) : undefined;
+  const room = { w: drawer && !sheet ? Math.max(320, size.w - 380) : size.w, h: size.h };
+  const g = stageFor(room.w / room.h);
+  const scale = Math.min(room.w / g.w, room.h / g.h);
+  const cam: CSSProperties = box
+    ? { transform: `translate(${(room.w - g.w * scale) / 2}px, ${(room.h - g.h * scale) / 2}px)` }
+    : { position: "absolute", left: "50%", top: "50%", transform: `translate(${(-g.w * scale) / 2}px, ${(-g.h * scale) / 2}px)` };
   const pick = selected ? (o.byId.get(selected) ?? null) : null;
 
   const select = (id: string) => {
@@ -82,11 +89,9 @@ export function OrbitasPanel({ data, paused, now }: { data: ProjectData; paused:
     <div className="ob-main">
       <div ref={setEl} className={["ob-box", sheet && "sheet", drawer && "open"].filter(Boolean).join(" ")}>
         <div className="ob-view">
-          {g && (
-            <div className="ob-cam" style={cam}>
-              <Sistema o={o} g={g} scale={scale} selected={selected} onSelect={select} paused={paused} hot={hot} onHot={setHot} onToca={() => setDrawer("toca")} />
-            </div>
-          )}
+          <div className="ob-cam" style={cam}>
+            <Sistema o={o} g={g} scale={scale} selected={selected} onSelect={select} paused={paused} hot={hot} onHot={setHot} onToca={() => setDrawer("toca")} />
+          </div>
         </div>
 
         <div className="ob-float ob-tools">

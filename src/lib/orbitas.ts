@@ -4,7 +4,8 @@
 // going out; the angle on a ring is how far the thing is inside it (12 o'clock = just entered, clockwise).
 // Light's snapshot has no steps per initiative, so a glyph's edge is its phase (plan, build, review, ship) or, for an
 // idea, the stops it went through. Pure, so the tests call it without a browser.
-import { IDEA_STAGES, RAIL_COLUMNS, type ProjectData } from "@/contract/light-contract";
+import type { ProjectData } from "@/contract/light-contract";
+import { IDEA_STAGES, RAIL_COLUMNS } from "./stages";
 
 export const RINGS = ["now", "next", "idea"] as const;
 export type Ring = (typeof RINGS)[number];
@@ -83,7 +84,7 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 /** A run belongs to an initiative when it works the initiative or one of its steps (FIL-I3, FIL-I3-2). */
 const runOf = (key: string, running: Running[]) => running.find((r) => r.task_key === key || r.task_key.startsWith(`${key}-`)) ?? null;
 
-function phaseOf(i: Initiative): number {
+export function phaseOf(i: Initiative): number {
   const s = i.status.toLowerCase();
   if (s === "shipping") return 3;
   if (i.pr && (i.pr.state === "open" || i.pr.state === "draft")) return 2;

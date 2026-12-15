@@ -29,6 +29,20 @@
       "when": 1797295226816,
       "tag": "0003_sync_count",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797347314140,
+      "tag": "0004_light_housekeeping",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797347855276,
+      "tag": "0005_auth_passkey_2fa",
+      "breakpoints": true
     }
   ]
 }

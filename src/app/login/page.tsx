@@ -1,18 +1,20 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { SignInForm, SignOutButton } from "@/components/auth/auth-buttons";
+import { SignInForm } from "@/components/auth/auth-buttons";
+import { SignOutButton } from "@/components/auth/sign-out-button";
+import { Door } from "@/components/screen/door";
 import { getViewer } from "@/server/viewer";
+
+export const metadata: Metadata = { title: "Entrar · Plania Light" };
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 px-6 text-center">
-      <h1 className="text-3xl font-semibold tracking-tight">
-        Plania <span className="text-muted-foreground">Light</span>
-      </h1>
-      <Suspense fallback={<div className="h-10" />}>
+    <Door>
+      <Suspense fallback={<div className="lt-sk" style={{ height: 232 }} aria-hidden />}>
         <LoginContent searchParams={searchParams} />
       </Suspense>
-    </main>
+    </Door>
   );
 }
 
@@ -26,20 +28,23 @@ async function LoginContent({ searchParams }: Pick<PageProps<"/login">, "searchP
   // Signed in, but not as OWNER_EMAIL (e.g. after it changed).
   if (viewer.access === "denied") {
     return (
-      <div className="flex flex-col items-center gap-3">
-        <p className="text-lg font-medium">No tienes acceso</p>
-        <p className="max-w-xs text-sm text-muted-foreground">Solo la cuenta de quien usa Plania puede entrar.</p>
+      <>
+        <h1>No tienes acceso</h1>
+        <p className="cor-text">Solo la cuenta de quien usa Plania puede entrar.</p>
         <SignOutButton variant="outline" />
-      </div>
+      </>
     );
   }
 
   return (
-    <div className="flex w-full flex-col items-center gap-4">
-      <p className="max-w-xs text-sm text-muted-foreground">
-        {connecting ? "Entra para conectar Claude a Plania Light." : "Ventana de solo lectura a Plania."}
-      </p>
+    <>
+      <div>
+        <h1>{connecting ? "Entra para conectar Claude" : "Entrar"}</h1>
+        <p className="cor-text mt-1.5">
+          {connecting ? "Claude solo podrá leer y dejar ideas: nada más." : "Ventana de solo lectura a Plania. Una sola cuenta, la tuya."}
+        </p>
+      </div>
       <SignInForm />
-    </div>
+    </>
   );
 }

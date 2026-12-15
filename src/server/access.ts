@@ -21,6 +21,19 @@ export function isOwnerEmail(email: unknown, owner: string | null): boolean {
   return normalizeEmail(email) === owner;
 }
 
+/**
+ * Absolute cap on a screen session, counted from sign-in. The cookie lasts 30 days and renews daily, so
+ * without this an often-used session would never end. MCP is not affected: it uses OAuth tokens, and its
+ * `offline_access` refresh tokens outlive the session they were approved in.
+ */
+export const SESSION_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
+
+export function isSessionOverAge(createdAt: Date | string | number, now: number = Date.now()): boolean {
+  const created = new Date(createdAt).getTime();
+  // An unreadable date fails closed.
+  return !Number.isFinite(created) || now - created >= SESSION_MAX_AGE_MS;
+}
+
 export type Access = "anonymous" | "denied" | "owner";
 
 /** `viewer` is null without a session. A signed-in user whose email isn't `OWNER_EMAIL` is denied. */

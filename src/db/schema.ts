@@ -1,6 +1,7 @@
 import {
   bigint,
   boolean,
+  doublePrecision,
   integer,
   jsonb,
   pgEnum,
@@ -71,6 +72,61 @@ export const syncState = pgTable("sync_state", {
   counts: jsonb("counts").$type<{ projects: number; activity: number }>(),
   /** Accepted snapshots since the table was created (for the usage page). */
   syncCount: integer("sync_count").notNull().default(0),
+  /** Things waiting on the owner in the last stored snapshot: a push goes out only when this rises. */
+  waiting: integer("waiting").notNull().default(0),
+});
+
+// ---------------------------------------------------------------------------
+// Light's own housekeeping tables (Salud). None of them holds anything from Plania beyond counts.
+// ---------------------------------------------------------------------------
+
+/**
+ * What happened at Light's doors: a ring of the latest 500 rows. `detail` carries field paths, reasons and
+ * sources only, never a value from a request (see CLAUDE.md: errors list paths, never values).
+ */
+export const auditLog = pgTable(
+  "audit_log",
+  {
+    id: serial("id").primaryKey(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    kind: varchar("kind", { length: 40 }).notNull(),
+    detail: varchar("detail", { length: 200 }),
+  },
+  (t) => [index("audit_log_at_idx").on(t.at)],
+);
+
+/** The heartbeat strip: one row per 5-minute bucket that saw a sync request. Rows older than 48 h are pruned. */
+export const syncBeat = pgTable("sync_beat", {
+  bucket: timestamp("bucket", { withTimezone: true }).primaryKey(),
+  /** Snapshots stored in the bucket. */
+  syncs: integer("syncs").notNull().default(0),
+  /** Requests refused in the bucket (bad signature, replay, contract…). */
+  rejected: integer("rejected").notNull().default(0),
+});
+
+/** First-party web vitals, a ring of the latest 500 samples. `route` is a pattern (`/p/[slug]`), never a URL. */
+export const webVitals = pgTable(
+  "web_vitals",
+  {
+    id: serial("id").primaryKey(),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+    metric: varchar("metric", { length: 8 }).notNull(),
+    value: doublePrecision("value").notNull(),
+    route: varchar("route", { length: 40 }).notNull(),
+  },
+  (t) => [index("web_vitals_at_idx").on(t.at)],
+);
+
+/** The owner's devices that asked for a push when something starts waiting on them. */
+export const pushSubscription = pgTable("push_subscription", {
+  id: serial("id").primaryKey(),
+  endpoint: text("endpoint").notNull().unique(),
+  p256dh: text("p256dh").notNull(),
+  auth: text("auth").notNull(),
+  /** true: «Algo te espera» only; false: the project and the verb too. */
+  discreet: boolean("discreet").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
 });
 
 /**
@@ -99,6 +155,8 @@ export const user = pgTable("user", {
   image: text("image"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  /** Better Auth twoFactor(): true once a TOTP secret was verified (second step after the password). */
+  twoFactorEnabled: boolean("two_factor_enabled").default(false),
 });
 
 export const session = pgTable(
@@ -346,6 +404,49 @@ export const oauthClientAssertion = pgTable("oauth_client_assertion", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
 });
 
+// ---------------------------------------------------------------------------
+// Passkeys and TOTP (@better-auth/passkey 1.7.30 and Better Auth's twoFactor()).
+// Field names follow each plugin's schema; the owner adds them from Salud while signed in.
+// ---------------------------------------------------------------------------
+
+/** WebAuthn credentials of the owner. Only the public key is stored. */
+export const passkey = pgTable(
+  "passkey",
+  {
+    id: text("id").primaryKey(),
+    name: text("name"),
+    publicKey: text("public_key").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    credentialID: text("credential_id").notNull(),
+    counter: integer("counter").notNull(),
+    deviceType: text("device_type").notNull(),
+    backedUp: boolean("backed_up").notNull(),
+    transports: text("transports"),
+    createdAt: timestamp("created_at", { withTimezone: true }),
+    aaguid: text("aaguid"),
+  },
+  (t) => [index("passkey_user_id_idx").on(t.userId), index("passkey_credential_id_idx").on(t.credentialID)],
+);
+
+/** TOTP secret and backup codes, both encrypted with BETTER_AUTH_SECRET. */
+export const twoFactor = pgTable(
+  "two_factor",
+  {
+    id: text("id").primaryKey(),
+    secret: text("secret").notNull(),
+    backupCodes: text("backup_codes").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    verified: boolean("verified").default(true),
+    failedVerificationCount: integer("failed_verification_count").default(0),
+    lockedUntil: timestamp("locked_until", { withTimezone: true }),
+  },
+  (t) => [index("two_factor_secret_idx").on(t.secret), index("two_factor_user_id_idx").on(t.userId)],
+);
+
 /** Every table Better Auth reads or writes, keyed by its model name (passed to the Drizzle adapter). */
 export const authSchema = {
   user,
@@ -361,4 +462,6 @@ export const authSchema = {
   oauthAccessToken,
   oauthConsent,
   oauthClientAssertion,
+  passkey,
+  twoFactor,
 };

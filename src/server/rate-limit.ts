@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { lt, sql } from "drizzle-orm";
 import type { Db } from "@/db";
 import { rateLimit } from "@/db/schema";
@@ -10,6 +10,23 @@ export const SYNC_RATE_LIMIT: RateLimitRule = { limit: 30, windowMs: 60_000 };
 
 /** /api/mcp: a Claude conversation calls a few tools in a burst; 120/min per IP is plenty. */
 export const MCP_RATE_LIMIT: RateLimitRule = { limit: 120, windowMs: 60_000 };
+
+/**
+ * /api/mcp, per access-token subject and client, after the token verifies: one Claude conversation stays well
+ * under it; a leaked token can't use the whole IP budget from many addresses.
+ */
+export const MCP_TOKEN_RATE_LIMIT: RateLimitRule = { limit: 60, windowMs: 60_000 };
+
+/** /api/vitals: the screen reports a handful of metrics per page view. */
+export const VITALS_RATE_LIMIT: RateLimitRule = { limit: 60, windowMs: 60_000 };
+
+/**
+ * A counter key for identifiers that shouldn't sit in `rate_limit.key` in clear (a token's subject and client):
+ * `<prefix>:<sha256 of the parts>`. The parts are joined with a separator that can't appear in them unnoticed.
+ */
+export function hashedKey(prefix: string, ...parts: string[]): string {
+  return `${prefix}:${createHash("sha256").update(parts.map((p) => `${p.length}:${p}`).join("|")).digest("hex")}`;
+}
 
 export type RateLimitResult = { ok: true } | { ok: false; retryAfterS: number };
 

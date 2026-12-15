@@ -1,15 +1,16 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { Door } from "@/components/screen/door";
 
-export default function ErrorPage({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center">
-      <p className="text-lg font-medium">No se pudo leer la foto de Plania</p>
-      <p className="text-sm text-muted-foreground">Vuelve a intentarlo en un momento.</p>
-      <Button variant="outline" size="sm" onClick={reset}>
+    <Door>
+      <h1>No se pudo leer la foto de Plania</h1>
+      <p className="cor-text">Tus datos están a salvo: esto es Light sin poder leerlos ahora mismo. Vuelve a intentarlo en un momento.</p>
+      {error.digest && <p className="cor-cap">Referencia {error.digest}</p>}
+      <button type="button" className="cor-btn primary" onClick={reset}>
         Reintentar
-      </Button>
-    </main>
+      </button>
+    </Door>
   );
 }

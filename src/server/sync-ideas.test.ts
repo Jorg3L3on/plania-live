@@ -163,7 +163,7 @@ describe("ideas through /api/sync", () => {
     const route = createSyncRoute({
       secret: SECRET,
       rateLimit: async () => ({ ok: true }),
-      lastAcceptedMs: async () => null,
+      claimRequestTs: async () => ({ lastOk: true, schemaVersion: 1, counts: null, waiting: 0 }),
       recordSchemaMismatch: async () => {},
       applySnapshot: async () => {
         throw new Error('duplicate key value violates unique constraint: Key (slug)=(filo-secreto)');

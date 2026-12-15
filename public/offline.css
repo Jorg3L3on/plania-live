@@ -1,0 +1,11 @@
+/* /offline.html, served by the service worker when a navigation fails. A linked file because the proxy's CSP
+   (style-src 'self' + nonce) covers /offline.html and would block an inline <style>. */
+:root { color-scheme: dark; }
+html, body { margin: 0; min-height: 100%; background: #050507; color: #f4f4f6; }
+body { display: grid; min-height: 100svh; place-items: center; padding: 24px; box-sizing: border-box; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 420px; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+h1 { margin: 0; font-size: 32px; line-height: 1.05; font-weight: 500; letter-spacing: -0.03em; }
+p { margin: 0; color: #c9c9d2; }
+a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 10px; background: #f4f4f6; color: #050507; font-weight: 600; text-decoration: none; }
+a:hover { background: #fff; }
+a:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }

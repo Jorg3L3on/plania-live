@@ -9,9 +9,10 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { authSchema } from "@/db/schema";
 import { mcpResourceUrl } from "@/lib/auth-config";
 import { buildAuth, type Auth } from "@/lib/auth-options";
+import type { AuditKind } from "@/server/audit";
 import { memoryIdeaStore } from "@/server/ideas-memory";
 import { FIXTURE_NOW, fixtureReader } from "./fixtures";
-import { createMcpRoute } from "./handler";
+import { createMcpRoute, mcpTokenKey } from "./handler";
 
 const ORIGIN = "http://localhost:3000";
 const MCP_URL = `${ORIGIN}/api/mcp`;
@@ -30,6 +31,7 @@ let route: (request: Request) => Promise<Response>;
 let ownerCookie: string;
 let strangerCookie: string;
 const owners = new Set<string>();
+const audits: { kind: AuditKind; detail: string | null }[] = [];
 
 async function sessionCookie(email: string): Promise<{ cookie: string; userId: string }> {
   const ctx = await auth.$context;
@@ -117,7 +119,7 @@ async function getTokens(cookie: string, redirectUri = CLAUDE_CALLBACK) {
   });
   const body = await token.json();
   expect(token.status, JSON.stringify(body)).toBe(200);
-  return body as { access_token: string; refresh_token?: string; token_type: string };
+  return { ...body, client_id: clientId } as { access_token: string; refresh_token?: string; token_type: string; client_id: string };
 }
 
 function mcpRequest(body: object, token?: string) {
@@ -141,7 +143,11 @@ async function readRpc(res: Response) {
 }
 
 beforeAll(async () => {
-  auth = buildAuth(memoryAdapter(Object.fromEntries(Object.keys(authSchema).map((k) => [k, []]))), env);
+  auth = buildAuth(memoryAdapter(Object.fromEntries(Object.keys(authSchema).map((k) => [k, []]))), env, {
+    audit: async (kind, detail) => {
+      audits.push({ kind, detail: detail ?? null });
+    },
+  });
   route = createMcpRoute({
     auth,
     resource: mcpResourceUrl(env),
@@ -295,6 +301,48 @@ describe("with a token", () => {
     expect(res.status).toBe(403);
   });
 
+  it("limits per token after it verifies, keyed by a hash of subject and client, and audits the refusal", async () => {
+    const keys: string[] = [];
+    const rejected: string[] = [];
+    const limited = createMcpRoute({
+      auth,
+      resource: mcpResourceUrl(env),
+      reader: fixtureReader(),
+      ideas: memoryIdeaStore({ projects: ["filo"] }),
+      isOwner: async (userId) => owners.has(userId),
+      tokenRateLimit: async (key) => (keys.push(key), { ok: false, retryAfterS: 12 }),
+      onRejected: async (reason) => void rejected.push(reason),
+    });
+    const res = await limited(mcpRequest({ jsonrpc: "2.0", id: 5, method: "tools/list" }, ownerToken));
+    expect(res.status).toBe(429);
+    expect(res.headers.get("retry-after")).toBe("12");
+    expect((await res.json()).error.message).toBe("rate_limited");
+    expect(rejected).toEqual(["token_rate_limited"]);
+
+    const claims = JSON.parse(Buffer.from(ownerToken.split(".")[1], "base64url").toString());
+    expect(keys).toEqual([mcpTokenKey(claims)]);
+    expect(keys[0]).toMatch(/^mcptok:[0-9a-f]{64}$/);
+    expect(keys[0]).not.toContain(claims.sub);
+    // A token without a verified first step never reaches the per-token counter.
+    await limited(mcpRequest({ jsonrpc: "2.0", id: 6, method: "tools/list" }, "not-a-token"));
+    expect(keys).toHaveLength(1);
+  });
+
+  it("audits a token whose user is not the owner as forbidden", async () => {
+    const rejected: string[] = [];
+    const strict = createMcpRoute({
+      auth,
+      resource: mcpResourceUrl(env),
+      reader: fixtureReader(),
+      ideas: memoryIdeaStore({ projects: ["filo"] }),
+      isOwner: async () => false,
+      tokenRateLimit: async () => ({ ok: true }),
+      onRejected: async (reason) => void rejected.push(reason),
+    });
+    expect((await strict(mcpRequest({ jsonrpc: "2.0", id: 7, method: "tools/list" }, ownerToken))).status).toBe(403);
+    expect(rejected).toEqual(["forbidden"]);
+  });
+
   it("refuses a token issued for another resource", async () => {
     const other = createMcpRoute({
       auth,
@@ -305,5 +353,71 @@ describe("with a token", () => {
     });
     const res = await other(mcpRequest({ jsonrpc: "2.0", id: 4, method: "tools/list" }, ownerToken));
     expect(res.status).toBe(401);
+  });
+});
+
+describe("audit and session independence", () => {
+  it("audits a registration and an accepted consent, with the client kind and nothing else", async () => {
+    const start = audits.length;
+    await getTokens(ownerCookie);
+    expect(audits.slice(start)).toEqual([
+      { kind: "oauth_client_registered", detail: "registered" },
+      { kind: "oauth_grant", detail: "registered" },
+    ]);
+  });
+
+  it("keeps Claude's offline_access refresh token working after the session that approved it ends", async () => {
+    const owner = await sessionCookie("owner2@example.com");
+    const ctx = await auth.$context;
+    const tokens = await getTokens(owner.cookie);
+    // «Cerrar las demás», the 90-day cap or a new password all end screen sessions like this.
+    await ctx.internalAdapter.deleteUserSessions(owner.userId);
+    const refresh = await call("/api/auth/oauth2/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: tokens.refresh_token!, client_id: tokens.client_id }),
+    });
+    expect(refresh.status, await refresh.clone().text()).toBe(200);
+  });
+});
+
+describe("open client registration", () => {
+  const register = (a: Auth, ip = "203.0.113.9") =>
+    a.handler(
+      new Request(`${ORIGIN}/api/auth/oauth2/register`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": ip },
+        body: JSON.stringify({
+          client_name: "Test MCP client",
+          redirect_uris: [CLAUDE_CALLBACK],
+          token_endpoint_auth_method: "none",
+          grant_types: ["authorization_code", "refresh_token"],
+          response_types: ["code"],
+        }),
+      }),
+    );
+  const fresh = (nodeEnv: "test" | "production", overrides: Parameters<typeof buildAuth>[2] = {}) =>
+    buildAuth(memoryAdapter(Object.fromEntries(Object.keys(authSchema).map((k) => [k, []]))), { ...env, NODE_ENV: nodeEnv } as NodeJS.ProcessEnv, overrides);
+
+  it("prunes stale registrations before writing a new one, and stops at the daily total", async () => {
+    const calls: string[] = [];
+    let left = 2;
+    const a = fresh("test", {
+      pruneClients: async () => calls.push("prune"),
+      registrationQuota: async () => (left-- > 0 ? { ok: true } : { ok: false, retryAfterS: 3600 }),
+    });
+    expect((await register(a)).status).toBeLessThan(300);
+    expect((await register(a)).status).toBeLessThan(300);
+    expect(calls).toEqual(["prune", "prune"]);
+    const refused = await register(a);
+    expect(refused.status).toBe(429);
+    expect(refused.headers.get("retry-after")).toBe("3600");
+    expect(calls).toHaveLength(2);
+  });
+
+  it("allows 5 an hour per IP in production", async () => {
+    const a = fresh("production");
+    for (let i = 0; i < 5; i++) expect((await register(a)).status, `registration ${i + 1}`).toBeLessThan(300);
+    expect((await register(a)).status).toBe(429);
   });
 });

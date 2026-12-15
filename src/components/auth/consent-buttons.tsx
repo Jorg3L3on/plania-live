@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
 import { authClient } from "@/lib/auth-client";
 
 /** Accept or refuse; Better Auth answers with the client's redirect (code or access_denied). */
@@ -25,14 +24,18 @@ export function ConsentButtons() {
   return (
     <div className="flex flex-col items-center gap-3">
       <div className="flex gap-3">
-        <Button variant="outline" disabled={pending !== null} onClick={() => decide(false)}>
+        <button type="button" className="cor-btn secondary" disabled={pending !== null} onClick={() => decide(false)}>
           {pending === "deny" ? "Cancelando…" : "Cancelar"}
-        </Button>
-        <Button disabled={pending !== null} onClick={() => decide(true)}>
+        </button>
+        <button type="button" className="cor-btn primary" disabled={pending !== null} onClick={() => decide(true)}>
           {pending === "accept" ? "Conectando…" : "Permitir"}
-        </Button>
+        </button>
       </div>
-      {failed && <p className="text-sm text-destructive">No se pudo completar. Vuelve a conectar desde Claude.</p>}
+      {failed && (
+        <p role="alert" className="text-sm" style={{ color: "var(--cor-red)" }}>
+          No se pudo completar. Vuelve a conectar desde Claude.
+        </p>
+      )}
     </div>
   );
 }
