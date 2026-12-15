@@ -63,6 +63,19 @@ describe("lightSnapshotSchema", () => {
     expect(lightSnapshotSchema.safeParse(deep).success).toBe(false);
   });
 
+  it("accepts Plania's initiative, step and idea keys and the step kind, as Plania's original does", () => {
+    const s = snapshot();
+    s.projects[0].data.initiatives[0].key = "FIL-I3";
+    s.projects[0].data.running = [{ agent: "Dev", role: "dev", task_key: "FIL-I3-2", since: at }];
+    s.projects[0].data.ideas[0].key = "FIL-IDEA4";
+    s.projects[0].data.te_toca.items.push({ kind: "step", title: "Conecta Vercel", column: "build" });
+    expect(lightSnapshotSchema.safeParse(s).success).toBe(true);
+
+    const bad = snapshot();
+    bad.projects[0].data.ideas[0].key = "FIL-IDEA";
+    expect(lightSnapshotSchema.safeParse(bad).success).toBe(false);
+  });
+
   it("rejects an unknown schema version", () => {
     expect(lightSnapshotSchema.safeParse({ ...snapshot(), schema_version: 2 }).success).toBe(false);
   });

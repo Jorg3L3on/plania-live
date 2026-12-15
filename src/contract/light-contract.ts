@@ -14,8 +14,11 @@ const TITLE_MAX = 200;
 const LINE_MAX = 200;
 
 const isoDate = z.iso.datetime({ offset: true });
-/** Plania keys such as FIL-57 or MIC-12. Light never stores Plania's internal UUIDs. */
-const planiaKey = z.string().regex(/^[A-Z][A-Z0-9]{1,9}-\d{1,6}$/);
+/**
+ * Plania keys: FIL-57 (a ticket), FIL-I3 (an initiative), FIL-I3-2 (its step), FIL-IDEA4 (an
+ * idea). Light never stores Plania's internal UUIDs.
+ */
+const planiaKey = z.string().regex(/^[A-Z][A-Z0-9]{1,9}-(?:IDEA\d{1,6}|I\d{1,6}(?:-\d{1,6})?|\d{1,6})$/);
 const title = z.string().min(1).max(TITLE_MAX);
 
 export const RAIL_COLUMNS = [
@@ -73,7 +76,8 @@ export const teTocaSchema = z
     items: z.array(
       z
         .object({
-          kind: z.enum(["question", "plan", "delivery"]),
+          // step: something the owner does themself (a step or an action Plania cannot do for them).
+          kind: z.enum(["question", "plan", "delivery", "step"]),
           title,
           column: z.enum(RAIL_COLUMNS),
         })

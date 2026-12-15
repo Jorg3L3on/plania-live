@@ -4,7 +4,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import type { ProjectData } from "@/contract/light-contract";
 import { RAIL_LABELS } from "@/lib/rail";
 
-const KIND_LABELS = { question: "Pregunta", plan: "Plan", delivery: "Entrega" } as const;
+const KIND_LABELS = { question: "Pregunta", plan: "Plan", delivery: "Entrega", step: "Paso" } as const;
 
 /** «Te toca · N»: things waiting on the owner. Light only shows titles; answering happens in Plania. */
 export function TeToca({ teToca, projectTitle }: { teToca: ProjectData["te_toca"]; projectTitle: string }) {
