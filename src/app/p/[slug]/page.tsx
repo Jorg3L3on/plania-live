@@ -9,10 +9,9 @@ import { LocalTime } from "@/components/screen/local-time";
 import { MyIdeas } from "@/components/screen/my-ideas";
 import { UpdateNotice } from "@/components/screen/notices";
 import { Shell } from "@/components/screen/shell";
+import { OrbitasPanel } from "@/components/orbitas/panel";
 import { Logo } from "@/components/screen/logo";
-import { TE_TOCA_VERBS } from "@/components/screen/stream";
-import { IDEA_STAGES, type ProjectData } from "@/contract/light-contract";
-import { IDEA_STAGE_LABELS, RAIL_LABELS } from "@/lib/rail";
+import type { ProjectData } from "@/contract/light-contract";
 import { cn } from "@/lib/utils";
 import { getIdeas, getProjectPage, getRecentActivity } from "@/server/screen-data";
 import { requireViewer } from "@/server/viewer";
@@ -51,8 +50,6 @@ async function ProjectContent({ params }: Pick<PageProps<"/p/[slug]">, "params">
 
   const { data } = project;
   const paused = project.paused || data.rail.paused;
-  // Ideas left from Light that Plania accepted, by the key they got there.
-  const fromLightByKey = new Map(lightIdeas.filter((i) => i.planiaKey).map((i) => [i.planiaKey!, i.text]));
   const openPrs = data.initiatives.filter((i) => i.pr && (i.pr.state === "open" || i.pr.state === "draft"));
 
   const lastSyncAt = state?.lastSyncAt?.toISOString() ?? null;
@@ -66,49 +63,21 @@ async function ProjectContent({ params }: Pick<PageProps<"/p/[slug]">, "params">
     >
       <AutoRefresh />
       <UpdateNotice state={state} />
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-10 px-4 pt-6 pb-16 sm:px-8">
-        <section className="flex flex-col gap-3">
-          <Link href="/" className="cor-cap inline-flex min-h-11 items-center hover:text-[var(--cor-text)]">
-            ← CORRIENTE
-          </Link>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <h1 className="cor-h1 flex items-center gap-4">
-              <Logo slug={project.slug} title={project.title} />
-              {project.title}
-            </h1>
-            <span className={cn("cor-state", live ? "live" : undefined)}>
-              {paused ? "En pausa · se reanuda en Plania" : live ? "En marcha" : "Quieto"}
-            </span>
-          </div>
-          {project.headline && <p className="cor-text text-lg">{project.headline}</p>}
-          {data.rail.next_key && (
-            <p className="cor-cap">
-              SIGUE <span className="cor-key">{data.rail.next_key}</span>
-            </p>
-          )}
-        </section>
-
-        {data.te_toca.count > 0 && (
-          <section id="te-toca" className="cor-card you flex scroll-mt-6 flex-col gap-3 p-5">
-            <h2 className="cor-label amber">Te toca · {data.te_toca.count}</h2>
-            <ul className="cor-list">
-              {data.te_toca.items.map((item, i) => (
-                <li key={i} className="flex items-center gap-3 py-2.5 text-sm">
-                  <span aria-hidden className="cor-you flat" />
-                  <span className="min-w-0 flex-1">{item.title}</span>
-                  <span className="cor-state amber shrink-0">
-                    {TE_TOCA_VERBS[item.kind]} · {RAIL_LABELS[item.column]}
-                  </span>
-                </li>
-              ))}
-              {data.te_toca.items.length < data.te_toca.count && (
-                <li className="cor-cap py-2.5">y {data.te_toca.count - data.te_toca.items.length} más</li>
-              )}
-            </ul>
-            <p className="cor-cap">Se responde en Plania.</p>
-          </section>
-        )}
-
+      <header className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-[var(--cor-line)] px-4 py-3 sm:px-8">
+        <Link href="/" className="cor-cap inline-flex min-h-11 items-center hover:text-[var(--cor-text)]">
+          ← CORRIENTE
+        </Link>
+        <h1 className="flex min-w-0 items-center gap-3 text-[17px] font-semibold tracking-tight">
+          <Logo slug={project.slug} title={project.title} size="md" />
+          <span className="cor-ellipsis">{project.title}</span>
+        </h1>
+        <span className={cn("cor-state", live ? "live" : undefined)}>
+          {paused ? "En pausa · se reanuda en Plania" : live ? "En marcha" : "Quieto"}
+        </span>
+        {project.headline && <p className="cor-text min-w-0 flex-1 truncate">{project.headline}</p>}
+      </header>
+      <OrbitasPanel data={data} paused={paused} now={state?.lastSyncAt?.getTime() ?? 0} />
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-10 px-4 pt-10 pb-16 sm:px-8">
         <div className="grid gap-10 md:grid-cols-2">
           <Section title="Trabajando ahora" tone="violet">
             {data.running.length === 0 ? (
@@ -174,38 +143,6 @@ async function ProjectContent({ params }: Pick<PageProps<"/p/[slug]">, "params">
                 </li>
               ))}
             </ul>
-          )}
-        </Section>
-
-        <Section title="Ideas por etapa">
-          {data.ideas.length === 0 ? (
-            <Empty>Sin ideas.</Empty>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-              {IDEA_STAGES.map((stage) => {
-                const ideas = data.ideas.filter((i) => i.stage === stage);
-                return (
-                  <div key={stage} className="flex flex-col gap-2">
-                    <h3 className="cor-label">
-                      {IDEA_STAGE_LABELS[stage]} <span className="tabular-nums">· {ideas.length}</span>
-                    </h3>
-                    <ul className="flex flex-col gap-1.5">
-                      {ideas.map((idea) => (
-                        <li
-                          key={idea.key}
-                          className="cor-card px-3 py-2 text-sm"
-                          title={fromLightByKey.get(idea.key) ? `Dejada en Light: ${fromLightByKey.get(idea.key)}` : undefined}
-                        >
-                          <span className="cor-key mr-2">{idea.key}</span>
-                          {idea.title}
-                          {(idea.from_light || fromLightByKey.has(idea.key)) && <span className="cor-cap ml-2">· desde Light</span>}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                );
-              })}
-            </div>
           )}
         </Section>
 
