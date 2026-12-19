@@ -1,0 +1,106 @@
+/* The doors (door.tsx): sign-in (/login), consent (/consent), no access, not found, the error page; and the states
+   that share their card (notices.tsx: the first sync, the update notice). Owned by the doors screen. Values follow
+   .claude/redesign/Entrar.html, Conectar.html and Estados.html. */
+
+/* ---------------------------------------------------------------------------------------------------------------
+   The frame: the full floor, the name top left, a label or the clock top right, one card, a quiet footer
+   --------------------------------------------------------------------------------------------------------------- */
+
+.cor.lt-doorway { gap: 24px; padding: 28px var(--lt-pad) 32px; }
+.lt-door-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.lt-door-head > .lt-ctl.static { color: var(--t2); }
+/* the name is a plain status on the sign-in and consent doors, not something to press */
+.lt-door-name:hover { border-color: var(--line); }
+.lt-door-clock { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; text-align: right; }
+.lt-door-clock > .cor-figure { min-height: 56px; }
+.lt-door-clock > .lt-cap { min-height: 18px; }
+.lt-door-main { flex: 1; display: flex; align-items: center; justify-content: center; }
+.lt-door-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; color: var(--t3); }
+.lt-door-foot > :only-child { flex: 1; text-align: center; }
+
+/* the card: 36px inside; 440 wide for the sign-in, 520 for the consent, a state's own rhythm (Estados) */
+.lt-door { width: 100%; max-width: 440px; display: flex; flex-direction: column; gap: 16px; padding: 36px; }
+.lt-door.wide { max-width: 520px; gap: 18px; }
+.lt-door.state { gap: 14px; min-height: 320px; }
+.lt-door h1 { margin: 0; }
+
+/* titles: 34 on the sign-in, 30 on the consent, 26 on a state */
+.lt-door-title { font-size: 34px; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+.lt-door.wide .lt-door-title { font-size: 30px; line-height: 1.2; overflow-wrap: anywhere; }
+.lt-door-lede { margin: 8px 0 0; font-size: 15px; color: var(--t2); }
+.lt-door-note { color: var(--t3); }
+
+/* the sign-in form: the passkey first, a hairline «o con contraseña», the fields, «Continuar», the note */
+.lt-signin { display: flex; flex-direction: column; gap: 16px; }
+.lt-door-act { width: 100%; min-height: 48px; font-size: 14.5px; }
+.lt-door-act.secondary { background: var(--glass2); }
+.lt-rule { display: flex; align-items: center; gap: 12px; }
+.lt-rule::before, .lt-rule::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.lt-field { display: flex; flex-direction: column; gap: 6px; }
+.lt-field > label { font-size: 13px; font-weight: 500; color: var(--t1); }
+.lt-field > .cor-input { width: 100%; }
+.lt-field > .cor-input.code { font-family: var(--mono); letter-spacing: 0.3em; }
+.lt-door-problem { margin: 0; font-size: 13.5px; color: var(--bad); }
+.lt-door-problem > span { color: var(--t2); }
+.lt-door-alts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+
+/* the consent: two monograms joined by a short accent line, the permissions, the one thing it cannot do */
+.lt-monos { display: flex; align-items: center; gap: 14px; }
+.lt-monos > span:not(.lt-monos-line) { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; font-weight: 600; }
+.lt-monos-client { border: 1px solid var(--line); background: var(--glass2); color: var(--t1); }
+.lt-monos-light { background: var(--accbg); color: var(--acc); }
+.lt-monos-line { flex: none; width: 48px; height: 2px; border-radius: 1px; background: var(--acc); }
+.lt-monos-line.off { background: var(--line2); }
+.lt-perms { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: 14.5px; color: var(--t2); }
+.lt-perms > li { display: flex; align-items: flex-start; gap: 12px; }
+.lt-perms > li > svg { flex: none; margin-top: 2px; color: var(--good); }
+.lt-perms > li.no { padding-top: 12px; border-top: 1px solid var(--line); color: var(--t1); }
+.lt-perms > li.no > svg { color: var(--t3); }
+.lt-decide { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding-top: 4px; }
+.lt-decide > .cor-btn.secondary { background: var(--glass); }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   States (Estados): a mono label, a line drawing or a thin numeral, a 26px title, a sentence or two, one action
+   --------------------------------------------------------------------------------------------------------------- */
+
+.lt-state-title { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+.lt-state-text { margin: 0; color: var(--t2); }
+.lt-state-art { flex: none; color: var(--t3); }
+.lt-state-dot { fill: var(--acc); }
+.lt-state-dot.bad { fill: var(--bad); }
+/* the dot goes slowly round its orbit (a rotation: transform only; still under reduced motion, see light.css) */
+.lt-orbit { transform-box: view-box; transform-origin: 36px 36px; animation: lt-orbit 9s linear infinite; }
+@keyframes lt-orbit { to { transform: rotate(360deg); } }
+.lt-state-numeral { margin: 0; font-size: 56px; line-height: 1; font-weight: 300; letter-spacing: -0.03em; color: var(--t2); font-variant-numeric: tabular-nums; }
+.lt-state-action { display: flex; margin-top: auto; padding-top: 4px; }
+.lt-state-action > * { align-self: flex-start; }
+.lt-state-action > .lt-ctl:disabled { opacity: 0.55; cursor: default; }
+.lt-state-ref { color: var(--t3); }
+
+/* the first sync, inside the screen's frame: the same card, a little wider for its three steps */
+.lt-glass.lt-state { display: flex; flex-direction: column; gap: 14px; width: calc(100% - 2 * var(--lt-pad)); max-width: 560px; min-height: 320px; margin: 24px auto; padding: 32px; }
+.lt-state-foot { margin-top: auto; color: var(--t3); }
+
+.lt-steps { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.lt-step { display: grid; grid-template-columns: 22px 1fr; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
+.lt-step:first-child { padding-top: 4px; border-top: 0; }
+.lt-step p { margin: 0; }
+.lt-step-mark { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--line2); font-family: var(--mono); font-size: 11px; color: var(--t3); }
+.lt-step.done .lt-step-mark { border-color: var(--good); color: var(--good); }
+.lt-step.now .lt-step-mark { border-color: var(--acc); color: var(--acc); box-shadow: 0 0 0 4px var(--accbg); }
+
+/* the update notice: Plania speaks a newer contract. A card over the screen, the version Plania speaks as a numeral */
+.lt-glass.lt-update { display: flex; align-items: center; gap: 20px 28px; margin: 16px var(--lt-pad) 0; padding: 24px 28px; }
+.lt-update > .lt-state-numeral { flex: none; }
+.lt-update > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.lt-update p { margin: 0; color: var(--t2); }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   A phone: 16px margins (--lt-pad), no tab bar under a door, the card keeps its 36px inside
+   --------------------------------------------------------------------------------------------------------------- */
+
+@media (max-width: 767px) {
+  .cor.lt-doorway { gap: 20px; padding-top: max(20px, env(safe-area-inset-top, 0px)); padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+  .lt-glass.lt-update { flex-direction: column; align-items: flex-start; padding: 22px; }
+  .lt-glass.lt-state { padding: 28px 24px; }
+}

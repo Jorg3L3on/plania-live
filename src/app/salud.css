@@ -1,0 +1,186 @@
+/* Salud (/salud), «cristal ambiente»: three columns that stack on a phone. Left, unboxed: the beat (a ring and a
+   strip), the speed of the owner's own visits and the summary chips. Centre: the hero glass card (title, free-tier
+   gauges, usage facts) and the audit log. Right: small glass cards for this app and the owner's access.
+   Owned by the Salud screen. Colours come only from light.css tokens; only transform and opacity move. Amber marks
+   only what asks the owner to look (a gauge at its warning threshold, a contract out of step). */
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Layout
+   --------------------------------------------------------------------------------------------------------------- */
+
+.sa-page { flex: 1; display: flex; flex-wrap: wrap; gap: 40px; padding: 24px var(--lt-pad) 32px; }
+.sa-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.sa-pulse { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 28px; padding-top: 8px; }
+.sa-side { flex: 1 1 280px; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); align-content: start; gap: 14px; }
+/* On a wide screen the beat sits left of the hero; in the DOM (and on a phone) it follows it. */
+@media (min-width: 1100px) {
+  .sa-pulse { order: -1; }
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Left: the beat, the speed, the summary
+   --------------------------------------------------------------------------------------------------------------- */
+
+.sa-beat-head { display: flex; align-items: center; gap: 16px; }
+.sa-ring { flex: none; width: 96px; height: 96px; color: var(--t1); }
+.sa-ring-dots { fill: none; stroke: var(--t3); stroke-width: 2; stroke-dasharray: 1 6; }
+.sa-ring-track { fill: none; stroke: var(--line); stroke-width: 5; }
+.sa-ring-fill { fill: none; stroke-width: 5; stroke-linecap: round; }
+.sa-ring-fill.good { stroke: var(--good); }
+.sa-ring-fill.bad { stroke: var(--bad); }
+.sa-ring-n { fill: currentColor; font-family: var(--sans); font-size: 26px; font-weight: 300; font-variant-numeric: tabular-nums; }
+.sa-ring-unit { fill: currentColor; opacity: 0.7; font-family: var(--mono); font-size: 8px; letter-spacing: 1.4px; }
+.sa-beat-words { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sa-beat-words > b { font-size: 15px; font-weight: 600; }
+.sa-beat-refused { font-size: 12.5px; font-weight: 500; }
+
+/* The strip: a bar per stretch with syncs, a thin line where there were none */
+.sa-strip-wrap { display: flex; flex-direction: column; gap: 8px; }
+.sa-strip { position: relative; height: 28px; }
+.sa-run { position: absolute; top: 0; bottom: 0; min-width: 2px; }
+.sa-run.ok, .sa-run.bad { border-radius: 4px; transform-origin: 50% 100%; animation: sa-up var(--lt-slow) var(--lt-ease) 150ms backwards; }
+.sa-run.ok { background: var(--good); opacity: 0.8; }
+.sa-run.ok.now { opacity: 1; }
+.sa-run.bad { background: var(--bad); }
+.sa-run.none { top: calc(50% - 1.5px); bottom: auto; height: 3px; border-radius: 2px; background: var(--line); }
+@keyframes sa-up { from { opacity: 0; transform: scaleY(0.2); } }
+
+/* Velocidad · tus visitas, p75 */
+.sa-speed { display: flex; flex-direction: column; gap: 10px; }
+.sa-vitals { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.sa-vitals > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 4px; min-width: 0; }
+.sa-vitals dd { margin: 0; font-size: 22px; }
+
+/* The summary, pinned to the bottom of the column */
+.sa-chips { margin: auto 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.sa-chip { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); font-size: 12.5px; line-height: 1.45; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Centre: the hero card and the log
+   --------------------------------------------------------------------------------------------------------------- */
+
+.sa-hero { padding: 32px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.sa-hero-labels { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.sa-hero h1 { margin: 0; }
+.sa-lede { margin: 0; max-width: 62ch; font-size: 15px; color: var(--t2); }
+
+/* The gauges: name, a thin meter, the share. One grid; each row a subgrid so the columns line up. */
+.sa-gauges { margin: 0; padding: 4px 0 0; list-style: none; display: grid; grid-template-columns: 170px minmax(0, 1fr) 52px; gap: 14px 16px; align-items: center; font-size: 13.5px; }
+.sa-gauge { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }
+.sa-gauge-name { min-width: 0; }
+.sa-gauge-name > b { font-weight: 600; }
+.lt-meter.sa-meter { height: 6px; border-radius: 3px; }
+.lt-meter.sa-meter > span { border-radius: 3px; }
+.sa-gauge-pct { font-family: var(--mono); text-align: right; color: var(--t2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sa-gauge.warn .sa-gauge-pct { color: var(--amber); }
+
+/* The footer line of usage facts, then the details behind it */
+.sa-foot { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sa-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.sa-facts b { font-family: var(--mono); font-weight: 500; color: var(--t1); font-variant-numeric: tabular-nums; }
+.sa-facts b.lt-bad { color: var(--bad); }
+.sa-num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.sa-details > summary { display: inline-flex; align-items: center; min-height: 32px; cursor: pointer; list-style: none; }
+.sa-details > summary::-webkit-details-marker { display: none; }
+.sa-details > summary::before { content: "›"; display: inline-block; margin-right: 8px; transition: transform var(--lt-fast) var(--lt-ease); }
+.sa-details[open] > summary::before { transform: rotate(90deg); }
+.sa-details > summary:hover { color: var(--t1); }
+.sa-details-body { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+.sa-details-body > p { margin: 0; }
+.sa-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); column-gap: 28px; margin: 0; padding: 0; list-style: none; }
+.sa-rows > li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+
+/* Registro */
+.sa-log-card { padding: 20px 24px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sa-log-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+.sa-log-head > h2 { margin: 0; }
+.sa-log { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: auto auto minmax(0, 1fr); gap: 10px 16px; align-items: baseline; font-size: 12.5px; color: var(--t2); }
+.sa-log > li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; }
+.sa-log-when { font-family: var(--mono); color: var(--t3); white-space: nowrap; }
+.sa-log-kind { font-family: var(--mono); white-space: nowrap; }
+.sa-log-what { min-width: 0; overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Right: small glass cards (22px corners, no shadow), rows of «what · its state · one control»
+   --------------------------------------------------------------------------------------------------------------- */
+
+.sa-card { padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sa-card > h2, .sa-card > h3 { margin: 0; }
+.sa-panel { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sa-panel > h3, .sa-panel h4 { margin: 0; }
+.sa-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.sa-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.sa-row-text { flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; }
+.sa-row-title { font-size: 14px; font-weight: 400; line-height: 1.45; color: var(--t1); }
+.sa-row-state { font-size: 12.5px; }
+.sa-row-status { margin-top: 4px; }
+.sa-sub { display: block; font-size: 12px; color: var(--t2); }
+.sa-strong { font-weight: 500; color: var(--t1); }
+.sa-error { margin: 0; font-size: 13px; }
+
+/* this device, in a session row */
+.sa-here { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+.lt-ctl.sa-wide-btn { width: 100%; }
+.lt-ctl:disabled { opacity: 0.55; cursor: default; }
+.lt-ctl.sa-quiet { color: var(--t2); }
+.lt-ctl.sa-bad-ctl { color: var(--bad); }
+
+/* «¿Revocar este cliente?»: the question and its two answers, on their own line under the row */
+.sa-confirm { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sa-confirm-q { flex: 1 1 auto; font-size: 13px; color: var(--t1); }
+.cor-btn.sa-danger { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+.cor-btn.sa-danger:not(:disabled):hover { border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+
+/* forms inside a card (a passkey's name, the password, the code) */
+.sa-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.sa-field { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+
+/* Esta app: install */
+.sa-install-icon { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; border: 1px solid var(--line); background: var(--glass); }
+.sa-mark { color: var(--acc); }
+
+/* Esta app: the push switch. The track is 44 × 26; the button itself is 44px tall so a thumb finds it. */
+.sa-switch { flex: none; position: relative; display: inline-flex; align-items: center; width: 48px; min-height: 44px; padding: 0 2px; border: 0; background: transparent; cursor: pointer; }
+.sa-switch::before { content: ""; position: absolute; left: 2px; right: 2px; top: 50%; height: 26px; margin-top: -13px; border-radius: 13px; border: 1px solid var(--line2); background: var(--glass2); }
+.sa-switch[aria-checked="true"]::before { border-color: transparent; background: var(--acc); }
+.sa-switch-knob { position: relative; width: 20px; height: 20px; margin-left: 3px; border-radius: 50%; background: var(--t2); transition: transform var(--lt-base) var(--lt-ease); }
+.sa-switch[aria-checked="true"] .sa-switch-knob { background: var(--on); transform: translateX(18px); }
+.sa-switch:disabled { opacity: 0.55; cursor: default; }
+.sa-switch:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 15px; }
+.lt-seg.sa-seg { align-self: flex-start; }
+.lt-seg.sa-seg > .cor-tab:disabled { opacity: 0.6; cursor: default; }
+
+/* Esta app: what the lock screen will show */
+.sa-notif { display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: var(--r-field); border: 1px solid var(--line); background: var(--glass); animation: lt-rise var(--lt-base) var(--lt-ease) backwards; }
+.sa-notif-icon { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; border: 1px solid var(--line); background: var(--glass); }
+
+/* The header's «Salir» hides on a phone; Salud offers it there instead. */
+.sa-phone-only { display: none; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   A phone: one column, the hero first; rows that were three columns fold into two lines
+   --------------------------------------------------------------------------------------------------------------- */
+
+@media (max-width: 767px) {
+  .sa-page { gap: 20px; padding-top: 16px; }
+  .sa-main { gap: 16px; }
+  .sa-pulse { padding-top: 0; gap: 22px; }
+  .sa-chips { margin-top: 0; }
+  .sa-hero { padding: 22px; gap: 14px; }
+  .sa-lede { font-size: 14px; }
+  .sa-gauges { grid-template-columns: minmax(0, 1fr) 52px; gap: 6px 12px; }
+  .sa-gauge { row-gap: 6px; }
+  .sa-gauge-name { grid-column: 1 / -1; }
+  .sa-gauge + .sa-gauge { padding-top: 8px; }
+  .sa-log-card { padding: 18px 20px; }
+  .sa-log { grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; }
+  .sa-log > li + li { margin-top: 8px; }
+  .sa-log-what { grid-column: 2; }
+  .sa-details > summary { min-height: 44px; }
+  .lt-seg.sa-seg > .cor-tab { min-height: 44px; }
+  .sa-phone-only { display: flex; justify-content: flex-start; padding-top: 4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sa-run, .sa-notif, .sa-switch-knob, .sa-details > summary::before { animation: none; transition: none; }
+}

@@ -67,6 +67,7 @@ export const fixtureState: SyncStateRow = {
   headline: { primary: "Filo espera tu respuesta", waiting: "1 pregunta" },
   counts: { projects: 2, activity: 3 },
   syncCount: 42,
+  waiting: 1,
 };
 
 export const fixtureProjects: ProjectRow[] = [

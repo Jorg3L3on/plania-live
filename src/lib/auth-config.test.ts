@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAllowedRedirectUri, mcpResourceUrl, validateRedirectUri } from "./auth-config";
+import { isAllowedRedirectUri, mcpResourceUrl, passkeyRpId, passkeysAvailable, validateRedirectUri } from "./auth-config";
 
 describe("mcpResourceUrl", () => {
   it("is BETTER_AUTH_URL + /api/mcp, without a double slash", () => {
@@ -33,5 +33,19 @@ describe("redirect URIs", () => {
     expect(validateRedirectUri("http://localhost:1/cb", ["http://localhost/cb"], false)).toBe(false);
     expect(validateRedirectUri("https://evil.example/cb", ["https://evil.example/cb"], true)).toBe(false);
     expect(validateRedirectUri("https://claude.ai/api/mcp/auth_callback", [], true)).toBe(true);
+  });
+});
+
+describe("passkeys", () => {
+  const env = (url: string) => ({ BETTER_AUTH_URL: url }) as unknown as NodeJS.ProcessEnv;
+  it("use the host of BETTER_AUTH_URL as relying party ID", () => {
+    expect(passkeyRpId(env("https://light.example.com/"))).toBe("light.example.com");
+    expect(passkeyRpId(env("http://localhost:3000"))).toBe("localhost");
+  });
+
+  it("are offered on https and on localhost only", () => {
+    expect(passkeysAvailable(env("https://light.example.com"))).toBe(true);
+    expect(passkeysAvailable(env("http://localhost:3000"))).toBe(true);
+    expect(passkeysAvailable(env("http://light.example.com"))).toBe(false);
   });
 });

@@ -1,33 +1,59 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { freshness, freshnessLabel } from "@/lib/freshness";
-import { cn } from "@/lib/utils";
-
-const TICK_MS = 15_000;
-
-function subscribe(onChange: () => void) {
-  const id = window.setInterval(onChange, TICK_MS);
-  return () => window.clearInterval(id);
-}
-const getTick = () => Math.floor(Date.now() / TICK_MS);
-const getServerTick = () => null;
+import { formatHourMinute, freshness } from "@/lib/freshness";
+import { useNow } from "./clock";
+import { usePulse } from "./pulse-store";
 
 /**
- * Plania's live clock, for Light: the violet light and «Foto de Plania hace X min», or after 10 minutes without a
- * sync the amber light and «Plania local sin conexión desde las HH:MM». Rendered in the browser so the hour is in
- * the viewer's time zone; it ticks on its own between the 20 s refreshes.
+ * The header's sync pill: a green light and «Al día · hace 40 s» (on a phone just «40 s»), or after 10 minutes
+ * without a sync the red light and «Sin conexión desde las HH:MM». It reads the tab's own pulse, so it stays true
+ * between page renders; one ring leaves the light each time a snapshot with changes lands.
  */
-export function SyncStatus({ lastSyncAt }: { lastSyncAt: string | null }) {
-  const tick = useSyncExternalStore(subscribe, getTick, getServerTick);
-  if (tick === null) return <span className="cor-clock" aria-hidden />;
+export function SyncStatus({ lastSyncAt }: { lastSyncAt: number | null }) {
+  const now = useNow(5_000);
+  const pulse = usePulse();
+  if (now === null) return <span className="lt-ctl static cor-clock" aria-hidden />;
 
-  const f = freshness(lastSyncAt, tick * TICK_MS);
-  const stale = f.kind !== "fresh";
+  const at = Math.max(lastSyncAt ?? 0, pulse.sync ?? 0) || null;
+  const f = freshness(at === null ? null : new Date(at), now);
+  if (f.kind === "never") return <span className="lt-ctl static cor-clock">Aún no hay foto</span>;
+  if (f.kind === "stale") {
+    return (
+      <span className="lt-ctl static cor-clock stale" role="status">
+        <span aria-hidden className="cor-live stale" />
+        <span className="lt-wide">Sin conexión desde las {formatHourMinute(f.since)}</span>
+        <span className="lt-narrow">{formatHourMinute(f.since)}</span>
+      </span>
+    );
+  }
+  const seconds = Math.max(0, Math.floor((now - (at ?? now)) / 1000));
+  const ago = seconds < 60 ? `${Math.max(5, Math.floor(seconds / 5) * 5)} s` : `${f.minutesAgo} min`;
   return (
-    <span className={cn("cor-clock", stale && "stale")} role={f.kind === "stale" ? "status" : undefined}>
-      <span aria-hidden className={cn("cor-live", stale && "stale")} />
-      {freshnessLabel(f)}
+    <span className="lt-ctl static cor-clock">
+      <span aria-hidden className="cor-live">
+        {pulse.beat > 0 && <span key={pulse.beat} className="lt-ring" />}
+      </span>
+      <span className="lt-wide">Al día · hace {ago}</span>
+      <span className="lt-narrow">{ago}</span>
     </span>
+  );
+}
+
+/** The line under the header while the photo is old: since when, and that Light keeps checking. */
+export function StaleBanner({ lastSyncAt }: { lastSyncAt: number | null }) {
+  const now = useNow(15_000);
+  const pulse = usePulse();
+  const at = Math.max(lastSyncAt ?? 0, pulse.sync ?? 0) || null;
+  if (now === null || at === null) return null;
+  const f = freshness(new Date(at), now);
+  if (f.kind !== "stale") return null;
+  return (
+    <div role="status" className="cor-notice lt-banner">
+      <span className="cor-label bad">Foto antigua</span>
+      <span>
+        Lo que ves es de las {formatHourMinute(f.since)}. Puede que el Mac duerma o esté sin red; Light vuelve a comprobar
+        cada minuto y se pone al día sola en cuanto Plania sincronice.
+      </span>
+    </div>
   );
 }

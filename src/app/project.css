@@ -1,0 +1,148 @@
+/* The project page (/p/[slug]), «cristal ambiente». Three columns from 1280px: the project unboxed on the left (title,
+   headline, four numerals, its activity), one hero glass card in the centre (the orbit map, orbitas.css, beside the open
+   initiatives) with the ideas by stage under it, and «Ahora» on the right as small glass cards. Narrower, «Ahora» moves
+   under the title; on a phone everything stacks: title, «Te toca», the map card, the initiatives. Owned by the Proyecto
+   screen. Colours only from tokens (light.css). */
+
+.lt-proj { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "now" "main" "feed"; align-content: start; gap: 28px 40px; padding: 24px var(--lt-pad) 32px; }
+.lt-proj-head { grid-area: head; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+.lt-proj > .lt-now { grid-area: now; }
+.lt-proj-main { grid-area: main; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.lt-proj-feed { grid-area: feed; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+
+@media (min-width: 1100px) {
+  .lt-proj { row-gap: 24px; grid-template-columns: minmax(240px, 1fr) minmax(0, 3.25fr); grid-template-areas: "head main" "now main" "feed main"; grid-template-rows: auto auto 1fr; }
+}
+@media (min-width: 1280px) {
+  .lt-proj { grid-template-columns: minmax(240px, 1fr) minmax(0, 3.25fr) minmax(260px, 1fr); grid-template-areas: "head main now" "feed main now"; grid-template-rows: auto 1fr; }
+}
+
+/* ---- left: the project */
+.lt-proj-back { display: inline-flex; align-items: center; align-self: flex-start; min-height: 44px; }
+.lt-proj-back:hover { color: var(--acc); }
+.lt-proj-back-pill { align-self: flex-start; color: var(--t2); }
+.lt-proj-title { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.lt-proj-title h1 { margin: 0; font-size: 30px; line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.lt-proj-logo { flex: none; display: flex; }
+.lt-proj-logo .cor-logo { width: 52px; height: 52px; border-radius: 16px; font-size: 22px; }
+.lt-proj-state { display: block; font-size: 12.5px; font-weight: 500; color: var(--t2); }
+.lt-proj-state.live { color: var(--acc); }
+.lt-proj-state.paused { color: var(--t3); }
+.lt-proj-line { margin: 0; font-size: 13.5px; color: var(--t2); overflow-wrap: anywhere; }
+
+/* four thin numerals; the label comes first in the markup (dt before dd), the numeral shows on top */
+.lt-stats { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
+.lt-stats > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; min-width: 0; }
+.lt-stats dd { margin: 0; font-size: 30px; line-height: 1.45; font-weight: 300; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lt-stats dt { font-size: 12.5px; color: var(--t2); }
+
+.lt-proj-feed-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+
+/* ---- centre: the hero card (orbitas.css draws the map), the ideas by stage, my ideas, the idea bar */
+.lt-orb-hero { display: flex; flex-direction: column; gap: 12px; padding: 28px 32px; min-width: 0; }
+.lt-orb-top { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; }
+.lt-orb-top > h2 { margin: 0; }
+.lt-orb-body { display: flex; flex-wrap: wrap; gap: 28px; align-items: center; }
+.lt-orb-box { flex: none; display: flex; justify-content: center; max-width: 100%; }
+.lt-orb-list { flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.lt-orb-list > h3 { margin: 0; }
+
+.lt-init { display: flex; flex-direction: column; gap: 8px; min-width: 0; scroll-margin-top: 96px; }
+.lt-init:target .lt-init-head > h3 { color: var(--acc); }
+.lt-init-head { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.lt-init-head > .cor-key { flex: none; }
+.lt-init.you .lt-init-head > .cor-key { color: var(--amber); }
+.lt-init-head > h3 { flex: 1; min-width: 0; margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.lt-init-state { flex: none; font-size: 12.5px; color: var(--t2); white-space: nowrap; }
+.lt-init.you .lt-init-state > .lt-narrow { color: var(--amber); }
+.lt-init-line { margin: 0; overflow-wrap: anywhere; }
+.lt-init-you { color: var(--amber); }
+.lt-init-pr { color: var(--acc); }
+.lt-init-pr:hover { text-decoration: underline; }
+
+/* the ideas by stage: one glass panel, five columns of small chips, sideways on narrow screens */
+.lt-pipe { display: flex; flex-direction: column; gap: 12px; padding: 20px 24px; min-width: 0; }
+.lt-pipe-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 12px; }
+.lt-pipe-top > h2 { margin: 0; }
+.lt-pipe-mine { color: var(--good); }
+.lt-pipe-scroll { overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+.lt-pipe-cols { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; min-width: 600px; align-items: start; }
+.lt-pipe-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.lt-pipe-chip { display: flex; flex-direction: column; padding: 10px 12px; border-radius: 14px; border: 1px solid var(--line); background: var(--glass); font-size: 12.5px; overflow-wrap: anywhere; }
+.lt-pipe-chip.mine { border-color: var(--good); }
+.lt-pipe-key { font-family: var(--mono); font-size: 11px; color: var(--t3); }
+
+.lt-sect { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lt-sect > h2 { margin: 0; }
+/* the idea bar stays docked at the foot of the centre column (its look is idea-bar's own) */
+.lt-proj-bar { margin-top: auto; --lt-pad: 0px; }
+@media (min-width: 768px) {
+  .lt-proj-bar { position: sticky; bottom: 20px; z-index: 10; }
+}
+
+/* ---- right: «Ahora», small glass cards */
+.lt-now { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.lt-now-card { display: flex; flex-direction: column; gap: 12px; padding: 20px; border-radius: var(--r-widget); min-width: 0; }
+.lt-now-card > h2 { margin: 0; }
+.lt-now-calm { margin: 0; font-size: 13px; color: var(--t2); }
+.lt-ptoca { gap: 8px; border-color: var(--amberbg); }
+.lt-ptoca-h { display: inline-flex; align-items: center; gap: 10px; }
+.lt-ptoca-one, .lt-ptoca-more { display: flex; flex-direction: column; gap: 8px; }
+.lt-ptoca-more { padding-top: 8px; border-top: 1px solid var(--amberbg); }
+.lt-ptoca-title { margin: 0; font-size: 18px; line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.lt-ptoca-next { margin: 0; font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.lt-ptoca-foot { padding-top: 8px; border-top: 1px solid var(--line); color: var(--t3); }
+.lt-pruns { display: flex; flex-direction: column; gap: 4px; }
+.lt-now .lt-run { min-height: 0; }
+.lt-run-meta { display: block; font-size: 12px; color: var(--t2); }
+.lt-now-card#prs { gap: 10px; }
+.lt-prs { display: flex; flex-direction: column; gap: 4px; }
+.lt-pr { display: flex; align-items: baseline; gap: 10px; min-height: 28px; }
+.lt-pr-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lt-pr:hover .lt-pr-title { color: var(--acc); }
+.lt-pr-state { flex: none; font-size: 12.5px; color: var(--t2); }
+.lt-pr-state.open { color: var(--good); }
+.lt-next { display: flex; flex-direction: column; gap: 6px; padding: 6px 20px; }
+.lt-next > h2 { margin: 0; }
+.lt-next > .lt-cap { margin: 0; font-size: 13px; }
+
+/* the phone's map card: who works and the open PR beside the small map */
+.lt-orb-work { flex: 1; min-width: 0; }
+.lt-work { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lt-work > h3 { margin: 0; }
+.lt-work .lt-run { min-height: 0; }
+.lt-work-pr { display: flex; align-items: center; gap: 10px; min-height: 44px; border-top: 1px solid var(--line); }
+.lt-work-pr > .lt-pr-state { flex: 1; }
+
+/* «Ahora» under the title between a phone and three columns: its cards side by side while there is room */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .lt-now { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
+}
+
+/* ---- a phone: back pill, the title, «Te toca», one glass card with the small map, then the initiatives */
+@media (max-width: 767px) {
+  .lt-proj { gap: 14px; padding: 10px var(--lt-pad) 24px; }
+  .lt-proj-head { gap: 14px; }
+  .lt-proj-title { padding: 0 6px; }
+  .lt-proj-title h1 { font-size: 28px; }
+  .lt-proj-logo .cor-logo { width: 48px; height: 48px; border-radius: 15px; font-size: 20px; }
+  .lt-now { gap: 14px; }
+  .lt-now-card { border-radius: 24px; }
+  .lt-ptoca-title { font-size: 20px; }
+  .lt-proj-main { gap: 14px; }
+  .lt-orb-hero.lt-glass { padding: 0; gap: 14px; border: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .lt-orb-top { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .lt-orb-body { flex-direction: column; align-items: stretch; gap: 14px; }
+  .lt-orb-box { justify-content: flex-start; align-items: center; gap: 14px; padding: 16px; border-radius: 24px; border: 1px solid var(--line); background: var(--glass); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); }
+  .lt-orb-list { flex-basis: auto; gap: 14px; padding: 4px 6px; }
+  .lt-init { gap: 6px; }
+  .lt-init-head > h3 { font-size: 14px; }
+  .lt-init-line { display: none; }
+  .lt-pipe { padding: 16px; border-radius: 24px; }
+}
+
+@media (max-width: 767px) {
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .lt-orb-box { background: var(--glass-solid); }
+  }
+}

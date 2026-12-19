@@ -1,0 +1,452 @@
+/* Light's look, «cristal ambiente»: a soft glowing floor, frosted glass cards with 28px corners, pill controls, mono
+   micro-labels, thin large numerals, one hero card per screen and unboxed widgets beside it. A night theme (the
+   default) and a day theme. This file owns the tokens, the primitives and the shell (header, tab bar, palette, sync
+   pill, stale banner, skeletons); each screen's own rules live in its own file (globals.css lists them).
+
+   Rules: amber (--amber*) only for what waits on the owner. Only transform and opacity animate, and everything that
+   moves stops under prefers-reduced-motion and while the tab is hidden. No UI kit, no icon package. */
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Tokens. Night is :root; day is html[data-theme="day"]. The theme script in layout.tsx (src/lib/theme.ts) always
+   sets data-theme to the resolved theme before the first paint: the owner's choice from localStorage, else the
+   system's prefers-color-scheme. Without the script the page stays night.
+   --------------------------------------------------------------------------------------------------------------- */
+
+:root {
+  color-scheme: dark;
+  /* the floor: glows over a deep blue; --bg-base is its flat colour (cut-outs, scrims, the browser's chrome) */
+  --bg: radial-gradient(1100px 700px at 50% 34%, #1c2c5a 0, transparent 62%), radial-gradient(900px 600px at 88% 96%, #15264d 0, transparent 60%), #0a1022;
+  --bg-base: #0a1022;
+  /* glass: --glass for cards and pills, --glass2 for what sits on top (the active tab, the palette, the tab bar),
+     --glass-pop for glass that floats over content (the palette, the tab bar, sheets): nearly opaque, so its text keeps
+     contrast whatever scrolls under it; --glass-solid where nothing can blur (the fallback without backdrop-filter) */
+  --glass: rgba(255, 255, 255, 0.06);
+  --glass2: rgba(255, 255, 255, 0.13);
+  --glass-solid: #161f38;
+  --glass-pop: rgba(24, 33, 60, 0.9);
+  --line: rgba(255, 255, 255, 0.1);
+  --line2: rgba(255, 255, 255, 0.2);
+  /* text: t1 titles and values, t2 body, t3 labels and meta (all 4.5:1 or more on the floor and on glass) */
+  --t1: #f2f5fb;
+  --t2: #b9c2d6;
+  --t3: #8f9ab3;
+  /* the one accent (live work, links, the primary button) and the text on it */
+  --acc: #6cc4ff;
+  --on: #06203a;
+  --accbg: rgba(108, 196, 255, 0.16);
+  /* amber: only what waits on the owner. --amber is text, --amberfill shapes (the rhombus), --amberbg tints */
+  --amber: #ffb454;
+  --amberfill: #ffb454;
+  --amberbg: rgba(255, 180, 84, 0.14);
+  --good: #5fd39a;
+  --bad: #ff9a9a;
+  --sh: 0 30px 80px rgba(0, 0, 0, 0.35);
+  --scrim: rgba(6, 10, 24, 0.62);
+
+  --sans: var(--font-inter), "Inter", system-ui, sans-serif;
+  --mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --r-card: 28px;
+  --r-widget: 22px;
+  --r-field: 16px;
+  --blur: 28px;
+
+  --lt-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --lt-fast: 120ms;
+  --lt-base: 240ms;
+  --lt-slow: 600ms;
+  --lt-pad: 40px;
+  --lt-tabbar: 0px;
+
+  /* Legacy names from the Compañía look, kept so older rules and inline styles still resolve. New rules use the
+     names above. */
+  --cor-bg: var(--bg-base);
+  --cor-surface: var(--glass);
+  --cor-raised: var(--glass-solid);
+  --cor-line: var(--line);
+  --cor-line-strong: var(--line2);
+  --cor-text: var(--t1);
+  --cor-body: var(--t2);
+  --cor-muted: var(--t3);
+  --cor-violet: var(--acc);
+  --cor-violet-2: var(--acc);
+  --cor-violet-3: var(--acc);
+  --cor-violet-4: var(--acc);
+  --cor-amber: var(--amber);
+  --cor-green: var(--good);
+  --cor-red: var(--bad);
+  --cor-mono: var(--mono);
+  --cor-sans: var(--sans);
+}
+
+html[data-theme="day"] {
+  color-scheme: light;
+  --bg: radial-gradient(900px 620px at 12% 8%, #bdd6ff 0, transparent 62%), radial-gradient(900px 700px at 92% 18%, #d9c2f8 0, transparent 60%), radial-gradient(1000px 600px at 60% 105%, #ffdfc0 0, transparent 60%), radial-gradient(800px 600px at 0 100%, #cfc4f6 0, transparent 60%), #eef2fa;
+  --bg-base: #eef2fa;
+  --glass: rgba(255, 255, 255, 0.6);
+  --glass2: rgba(255, 255, 255, 0.95);
+  --glass-solid: #f9fbff;
+  --glass-pop: rgba(255, 255, 255, 0.95);
+  --line: rgba(22, 32, 64, 0.09);
+  --line2: rgba(22, 32, 64, 0.2);
+  --t1: #141a2b;
+  --t2: #434c63;
+  --t3: #4b546c;
+  --acc: #1560d4;
+  --on: #ffffff;
+  --accbg: rgba(21, 96, 212, 0.1);
+  /* a shade darker than the canvas's #9a5200, so amber text keeps 4.5:1 on its own tint too */
+  --amber: #8a4900;
+  --amberfill: #f59e0b;
+  --amberbg: rgba(245, 158, 11, 0.16);
+  --good: #12754a;
+  --bad: #b93a32;
+  --sh: 0 24px 60px rgba(60, 70, 120, 0.14);
+  --scrim: rgba(220, 228, 244, 0.6);
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Base
+   --------------------------------------------------------------------------------------------------------------- */
+
+html { background: var(--bg-base); }
+/* The screen's root. The glowing floor is fixed to the viewport, so long pages keep their light where it was. */
+.cor { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 100svh; overflow-x: clip; color: var(--t1); font-family: var(--sans); font-size: 14px; line-height: 1.45; }
+.cor::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--bg); pointer-events: none; }
+.cor a:not([class]):hover { color: var(--acc); }
+.cor :is(a, button, input, textarea, select, summary, [tabindex]):focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+.cor ::selection { background: var(--accbg); }
+.cor ::placeholder { color: var(--t3); opacity: 1; }
+/* The Compañía aura is gone: the floor glows on its own. Kept as a no-op for the pages that still render it. */
+.cor-aura { display: none; }
+
+.lt-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.lt-skip { position: absolute; z-index: 50; left: 12px; top: 8px; padding: 12px 18px; border-radius: 999px; background: var(--acc); color: var(--on); font-weight: 600; transform: translateY(-200%); }
+.lt-skip:focus { transform: none; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Type
+   --------------------------------------------------------------------------------------------------------------- */
+
+/* the mono micro-label: section names, «TE TOCA · 1 DE 2» */
+.cor-label { font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--t3); }
+.cor-label.amber { color: var(--amber); }
+.cor-label.violet, .cor-label.acc { color: var(--acc); }
+.cor-label.bad { color: var(--bad); }
+.cor-label.good { color: var(--good); }
+/* an initiative key, PL-42 */
+.cor-key { font-family: var(--mono); font-size: 12px; color: var(--t2); letter-spacing: 0.01em; white-space: nowrap; }
+/* mono meta: times, counts, «3 de 20 hoy» */
+.cor-cap { font-family: var(--mono); font-size: 11px; color: var(--t3); }
+/* the caption: one quiet line of sans under or beside something */
+.lt-cap { font-size: 12.5px; color: var(--t2); }
+.lt-mono { font-family: var(--mono); }
+.cor-muted { color: var(--t3); }
+.cor-body { color: var(--t2); }
+.cor-amber { color: var(--amber); }
+.cor-h1 { font-size: clamp(26px, 3vw, 34px); line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+.cor-h2 { font-size: 22px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; }
+/* the figure: a thin large numeral (30px; .big is the 56px clock) */
+.cor-figure { margin: 0; font-size: 30px; line-height: 1; font-weight: 300; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.cor-figure.big { font-size: 56px; letter-spacing: -0.03em; }
+.cor-text { font-size: 14px; line-height: 1.5; color: var(--t2); }
+.cor-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.lt-up { color: var(--acc); }
+.lt-good { color: var(--good); }
+.lt-bad { color: var(--bad); }
+.lt-code { display: inline-block; padding: 2px 8px; border-radius: 8px; background: var(--glass); border: 1px solid var(--line); font-family: var(--mono); font-size: 12px; color: var(--t1); }
+.lt-kbd { display: inline-block; padding: 2px 7px; border-radius: 8px; border: 1px solid var(--line); font-family: var(--mono); font-size: 11px; line-height: 1.4; color: var(--t3); white-space: nowrap; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Surfaces. Glass blurs what is behind it (a static blur, never animated); without backdrop-filter it is solid.
+   --------------------------------------------------------------------------------------------------------------- */
+
+/* the glass card: the one hero card per screen (28px corners, shadow). .flat: a quieter widget (22px, no shadow);
+   .solid: glass that floats over content (--glass-pop). */
+.lt-glass { background: var(--glass); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--sh); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); }
+.lt-glass.flat { border-radius: var(--r-widget); box-shadow: none; }
+.lt-glass.solid { background: var(--glass-pop); }
+.lt-glass.you { background: linear-gradient(180deg, var(--amberbg), transparent 70%), var(--glass); }
+/* a card in a list or grid: flat glass with room inside */
+.lt-card { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 20px 22px; border-radius: var(--r-widget); border: 1px solid var(--line); background: var(--glass); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); }
+.lt-card.you { gap: 10px; background: linear-gradient(180deg, var(--amberbg), transparent 70%), var(--glass); }
+.lt-card.live { gap: 10px; }
+.lt-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.lt-card-head > :is(h2, h3) { margin: 0; }
+.cor-card { border-radius: var(--r-widget); border: 1px solid var(--line); background: var(--glass); }
+.cor-card.you { background: linear-gradient(180deg, var(--amberbg), transparent 70%), var(--glass); }
+.cor-card.live { background: linear-gradient(180deg, var(--accbg), transparent 70%), var(--glass); }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Controls. Everything you press is at least 44px tall.
+   --------------------------------------------------------------------------------------------------------------- */
+
+/* buttons: pills. .primary is the accent fill, one per view; .secondary a glass pill; .quiet text only;
+   .amber the tint of what waits on the owner; .small tighter padding; .icon a 44px circle */
+.cor-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid transparent; background: transparent; color: var(--t1); font: inherit; font-size: 13.5px; font-weight: 500; line-height: 1.1; white-space: nowrap; cursor: pointer; transition: opacity var(--lt-fast); }
+.cor-btn:disabled { opacity: 0.55; cursor: default; }
+.cor-btn.primary { padding: 0 20px; border: 0; background: var(--acc); color: var(--on); font-weight: 600; }
+.cor-btn.primary:not(:disabled):hover { opacity: 0.9; color: var(--on); }
+.cor-btn.secondary { border-color: var(--line); background: var(--glass); }
+.cor-btn.secondary:not(:disabled):hover { border-color: var(--line2); background: var(--glass2); }
+.cor-btn.quiet { color: var(--t2); }
+.cor-btn.quiet:not(:disabled):hover { color: var(--t1); background: var(--glass); }
+.cor-btn.amber { background: var(--amberbg); color: var(--amber); }
+.cor-btn.amber:not(:disabled):hover { border-color: color-mix(in srgb, var(--amberfill) 45%, transparent); }
+.cor-btn.small { padding: 0 14px; font-size: 13px; }
+.cor-btn.icon { width: 44px; padding: 0; }
+
+/* the pill control: a glass capsule in the header and around the screens (a link, a button or a plain status).
+   .icon: 44px round; .amber: what waits on the owner; .static: a status you cannot press */
+.lt-ctl { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); color: var(--t1); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.lt-ctl:hover { border-color: var(--line2); }
+.lt-ctl.icon { width: 44px; padding: 0; color: var(--t2); }
+.lt-ctl.icon:hover { color: var(--t1); }
+.lt-ctl.amber { background: var(--amberbg); color: var(--amber); }
+.lt-ctl.static { cursor: default; color: var(--t2); }
+.lt-ctl.static:hover { border-color: var(--line); }
+
+/* the segmented control: a pill holding tabs. Tabs work alone too; the current one (aria-current, aria-pressed or
+   aria-selected true) sits on --glass2 */
+.lt-seg { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 3px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.cor-tab { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--t2); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.cor-tab:hover { color: var(--t1); }
+.cor-tab:is([aria-current="page"], [aria-current="true"], [aria-pressed="true"], [aria-selected="true"]) { background: var(--glass2); color: var(--t1); }
+
+/* text fields */
+.cor-input, .cor-select, .cor-textarea { min-height: 48px; padding: 0 16px; border-radius: var(--r-field); border: 1px solid var(--line); background: var(--glass); color: var(--t1); font: inherit; font-size: 15px; }
+.cor-textarea { padding: 12px 16px; line-height: 1.45; }
+.cor-input:hover, .cor-select:hover, .cor-textarea:hover { border-color: var(--line2); }
+.cor-select { padding-right: 36px; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--t3) 50%), linear-gradient(135deg, var(--t3) 50%, transparent 50%); background-position: calc(100% - 19px) 50%, calc(100% - 14px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+.cor-select option { background: var(--glass-solid); color: var(--t1); }
+
+/* filter chips: a row of pressable pills (aria-pressed) */
+.lt-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.lt-filter { display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); color: var(--t2); font: inherit; font-size: 13px; cursor: pointer; }
+.lt-filter:hover { color: var(--t1); border-color: var(--line2); }
+.lt-filter[aria-pressed="true"] { background: var(--accbg); border-color: color-mix(in srgb, var(--acc) 40%, transparent); color: var(--t1); }
+.lt-filter > span { margin-left: 6px; font-family: var(--mono); font-size: 11px; color: var(--t3); }
+/* a small mono state tag: «EN PAUSA», «AL DÍA» */
+.lt-pill { flex: none; display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--t3); white-space: nowrap; }
+.lt-pill.bad { border-color: color-mix(in srgb, var(--bad) 45%, transparent); color: var(--bad); }
+.lt-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; min-height: 26px; color: var(--t2); }
+.lt-chip { padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); font-size: 13px; white-space: nowrap; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Lights. An agent at work is an accent dot with a halo; what waits on the owner is an amber rhombus.
+   --------------------------------------------------------------------------------------------------------------- */
+
+.cor-dot { flex: none; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--t3); }
+.cor-agent { position: relative; flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 5px var(--accbg); }
+.cor-agent::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; background: var(--accbg); animation: lt-halo 2.6s ease-in-out infinite; pointer-events: none; }
+.cor-you { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 2px; background: var(--amberfill); transform: rotate(45deg); }
+.cor-you.flat { width: 8px; height: 8px; }
+/* the sync light in the header: good when fresh, bad when the photo is old */
+.cor-live { position: relative; flex: none; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+.cor-live.stale { background: var(--bad); }
+.lt-ring { position: absolute; inset: 0; border-radius: 50%; border: 1px solid var(--good); animation: lt-ping 0.9s ease-out both; pointer-events: none; }
+/* a project's monogram tile (logo.tsx); .md is the smaller one, .amber when it waits on the owner, .quiet paused */
+.cor-logo { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--accbg); color: var(--acc); font-size: 14px; font-weight: 600; line-height: 1; }
+.cor-logo.md { width: 28px; height: 28px; border-radius: 9px; font-size: 13px; }
+.cor-logo.amber { background: var(--amberbg); color: var(--amber); }
+.cor-logo.quiet { background: var(--glass); color: var(--t2); }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Bars and charts
+   --------------------------------------------------------------------------------------------------------------- */
+
+/* the phase bar, compact: <span class="lt-ph"><i class="on"></i><i class="you"></i><i></i><i></i></span>.
+   Four steps by default; set --n for another count. .mini is the phone lane's tick row (8px tall). */
+.lt-ph { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 4px; }
+.lt-ph > i { height: 4px; border-radius: 2px; background: var(--line); }
+.lt-ph > i.on { background: var(--acc); }
+.lt-ph > i.dim { background: var(--acc); opacity: 0.5; }
+.lt-ph > i.you { background: var(--amberfill); }
+.lt-ph > i.bad { background: var(--bad); }
+.lt-ph.mini { grid-template-columns: repeat(var(--n, 7), 10px); gap: 3px; }
+.lt-ph.mini > i { height: 8px; border-radius: 3px; }
+/* the phase bar with names (an initiative's phases, an idea's journey): <li class="lt-phase done|now [you|hold]"><i/>Name</li> */
+.lt-phase { display: flex; flex-direction: column; gap: 7px; font-family: var(--mono); font-size: 10.5px; color: var(--t3); }
+.lt-phase > i { height: 4px; border-radius: 2px; background: var(--line); }
+.lt-phase.done { color: var(--t2); }
+.lt-phase.done > i { background: var(--acc); opacity: 0.55; }
+.lt-phase.now { color: var(--t1); }
+.lt-phase.now > i { background: var(--acc); }
+.lt-phase.now.you { color: var(--amber); }
+.lt-phase.now.you > i { background: var(--amberfill); }
+.lt-phase.hold > i { background: var(--bad); }
+/* a meter: <span class="lt-meter [warn|bad]"><span style="transform: scaleX(.4)"/></span> */
+.lt-meter { display: block; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.lt-meter > span { display: block; height: 100%; border-radius: 2px; background: var(--acc); transform-origin: left; transition: transform var(--lt-slow) var(--lt-ease); }
+.lt-meter.warn > span { background: var(--amberfill); }
+.lt-meter.bad > span { background: var(--bad); }
+/* bar charts */
+.lt-axis { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; color: var(--t3); }
+.lt-bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; align-items: end; height: 72px; }
+.lt-bars > span { min-height: 4px; border-radius: 3px; background: var(--line); transform-origin: bottom; }
+.lt-bars > span.on { background: var(--acc); opacity: 0.7; animation: lt-grow 0.7s var(--lt-ease) backwards; animation-delay: calc(var(--i, 0) * 80ms + 200ms); }
+.lt-bars > span.top { background: var(--acc); opacity: 1; }
+.lt-bars.dense { gap: 3px; }
+.lt-bars.dense > span { border-radius: 2px; min-height: 3px; }
+.lt-bars.dense > span.on { animation-delay: calc(var(--i, 0) * 18ms + 120ms); }
+.lt-bars-labels { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; text-align: center; font-family: var(--mono); font-size: 11px; color: var(--t3); }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Pieces more than one screen draws (home and project: «Te toca» and agents at work; states, lists, notices)
+   --------------------------------------------------------------------------------------------------------------- */
+
+.lt-you-title { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.lt-you-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--t2); }
+.lt-you-foot > a { min-height: 44px; display: inline-flex; align-items: center; color: var(--amber); font-weight: 500; white-space: nowrap; }
+.lt-run { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.lt-run-text { flex: 1; min-width: 0; line-height: 1.35; }
+.lt-clock { flex: none; font-family: var(--mono); font-size: 12.5px; font-variant-numeric: tabular-nums; color: var(--t1); }
+.lt-clock.slow { color: var(--bad); }
+.lt-quiet { display: flex; align-items: center; gap: 10px; color: var(--t2); }
+.lt-quiet svg { color: var(--good); flex: none; }
+.lt-lines { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; color: var(--t2); }
+.cor-state { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--t3); white-space: nowrap; }
+.cor-state.live { color: var(--acc); }
+.cor-state.amber { color: var(--amber); }
+.cor-state.ok { color: var(--good); }
+.cor-list > li { border-bottom: 1px solid var(--line); }
+.cor-list > li:last-child { border-bottom: 0; }
+.cor-empty { display: grid; place-items: center; gap: 8px; padding: 48px 24px; text-align: center; color: var(--t2); }
+/* a notice strip under the header (the stale banner, a page's alert) */
+.cor-notice { margin: 16px var(--lt-pad) 0; padding: 14px 20px; border-radius: var(--r-widget); border: 1px solid var(--line); background: var(--glass); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); font-size: 14px; color: var(--t2); }
+.lt-banner { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Layout: a hero row, then a main column with an aside that folds under it
+   --------------------------------------------------------------------------------------------------------------- */
+
+.lt-hero { position: relative; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px 40px; padding: 28px var(--lt-pad) 24px; }
+.lt-hero-main { flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.lt-main { position: relative; flex: 1; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 28px 40px; padding: 0 var(--lt-pad) 32px; }
+.lt-col { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.lt-aside { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 28px; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   The shell (shell.tsx): floating pills over the floor. Left the name and the places, right search, sync, what
+   waits on the owner, the theme and «Salir».
+   --------------------------------------------------------------------------------------------------------------- */
+
+.cor-head { position: relative; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 28px var(--lt-pad) 4px; }
+.cor-head-left, .cor-head-right { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
+.cor-head-name { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.cor-head-name > span:not([aria-hidden]) { color: var(--t3); font-weight: 500; }
+.cor-head-name:hover { border-color: var(--line2); }
+.lt-search { color: var(--t2); }
+.lt-search:hover { color: var(--t1); }
+.lt-search .lt-kbd { border: 0; padding: 0; }
+/* «Salir» (auth/sign-out-button.tsx) dressed as a header pill */
+.lt-signout > .cor-btn { min-height: 44px; padding: 0 16px; border-color: var(--line); background: var(--glass); color: var(--t2); font-size: 13px; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.lt-signout > .cor-btn:not(:disabled):hover { border-color: var(--line2); background: var(--glass); color: var(--t1); }
+/* the brand's dot: an agent light that stays still */
+.cor-agent.still::after { display: none; }
+.cor-clock { display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.cor-clock.stale { color: var(--bad); }
+.lt-wide { display: inline; }
+.lt-narrow { display: none; }
+
+/* the phone's tab bar: a floating glass pill under the thumb (shown below 768px) */
+.lt-tabbar { display: none; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   The palette (palette.tsx): «Buscar o saltar»
+   --------------------------------------------------------------------------------------------------------------- */
+
+.lt-scrim { position: fixed; inset: 0; z-index: 40; display: flex; justify-content: center; align-items: flex-start; padding: min(96px, 12vh) 16px 16px; background: var(--scrim); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: lt-fade var(--lt-fast) ease-out; }
+.lt-palette { position: relative; width: min(620px, 100%); max-height: min(600px, 78vh); display: flex; flex-direction: column; gap: 4px; padding: 10px; border-radius: var(--r-card); border: 1px solid var(--line); background: var(--glass-pop); box-shadow: var(--sh); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); overflow: hidden; animation: lt-rise 0.22s var(--lt-ease); }
+.lt-palette-in { display: flex; align-items: center; gap: 12px; padding: 6px 14px; border-bottom: 1px solid var(--line); color: var(--t3); }
+.lt-palette-in input { flex: 1; min-width: 0; min-height: 52px; border: 0; background: transparent; color: var(--t1); font: inherit; font-size: 17px; outline: none; }
+.cor .lt-palette-in input:focus-visible { outline: none; }
+.lt-palette-list { display: flex; flex-direction: column; gap: 2px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
+.lt-palette-group { display: flex; flex-direction: column; gap: 2px; }
+.lt-palette-group > .cor-label { padding: 12px 16px 4px; }
+.lt-palette-row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; border-radius: var(--r-field); color: var(--t1); cursor: pointer; }
+.lt-palette-row[aria-selected="true"] { background: var(--accbg); }
+.lt-palette-row > .lt-palette-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lt-palette-row > .cor-key { flex: none; width: 76px; }
+.lt-palette-row > .lt-cap { flex: none; }
+.lt-palette-row > .lt-cap.amber { color: var(--amber); }
+.lt-palette-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; margin: 6px 0 0; padding: 12px 16px 8px; border-top: 1px solid var(--line); }
+.lt-palette-foot > .cor-cap { font-size: 11px; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Skeletons (skeletons.tsx): the page's own shapes, breathing (opacity only), so nothing jumps when data lands
+   --------------------------------------------------------------------------------------------------------------- */
+
+.lt-sk { border-radius: 12px; background: var(--glass2); animation: lt-breath 1.6s ease-in-out infinite; }
+.lt-sk.line { height: 12px; border-radius: 6px; }
+.lt-sk.pill { height: 44px; border-radius: 999px; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Motion
+   --------------------------------------------------------------------------------------------------------------- */
+
+@keyframes lt-rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes lt-fade { from { opacity: 0; } }
+@keyframes lt-ping { from { transform: scale(1); opacity: 0.8; } to { transform: scale(3.4); opacity: 0; } }
+@keyframes lt-grow { from { transform: scaleY(0); } }
+@keyframes lt-flash { from { opacity: 0.4; } }
+@keyframes lt-fly { 0% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-46px) scale(0.96); } }
+@keyframes lt-sheet { from { transform: translateY(100%); } }
+@keyframes lt-breath { 50% { opacity: 0.5; } }
+@keyframes lt-halo { 0%, 100% { transform: scale(1); opacity: 0; } 50% { transform: scale(1.5); opacity: 1; } }
+
+.lt-rise { animation: lt-rise var(--lt-slow) var(--lt-ease) backwards; animation-delay: calc(var(--i, 0) * 60ms); }
+.lt-flash { animation: lt-flash 1.6s ease-out; }
+
+/* A stale photo: the screen loses its colour (no transition: only transform and opacity animate). */
+html[data-stale] .lt-dim { filter: saturate(0.2) brightness(0.85); }
+html[data-stale] .lt-dim :is(.cor-agent, .cor-you, .cor-spark)::after, html[data-stale] .lt-dim .cor-spark { animation-play-state: paused; }
+/* A hidden tab moves nothing. */
+html[data-hidden] .cor *, html[data-hidden] .cor *::before, html[data-hidden] .cor *::after { animation-play-state: paused !important; }
+
+/* View transitions: the lane's logo and name travel to the page header; the rest crossfades briefly. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--lt-base); animation-timing-function: var(--lt-ease); }
+::view-transition-group(.lt-morph) { animation-duration: 360ms; animation-timing-function: var(--lt-ease); }
+::view-transition-old(.lt-out) { animation: var(--lt-fast) ease-out both lt-fade reverse; }
+::view-transition-new(.lt-in) { animation: var(--lt-base) var(--lt-ease) var(--lt-fast) both lt-rise; }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   A phone (below 768px): 16px margins, the places move to the tab bar, the composer becomes a sheet (ideas.css)
+   --------------------------------------------------------------------------------------------------------------- */
+
+@media (max-width: 767px) {
+  :root { --lt-pad: 16px; --lt-tabbar: calc(88px + env(safe-area-inset-bottom, 0px)); }
+  .cor { padding-bottom: var(--lt-tabbar); }
+  .cor-head { flex-wrap: nowrap; gap: 8px; padding-top: max(20px, env(safe-area-inset-top, 0px)); }
+  .cor-head-right { flex-wrap: nowrap; gap: 8px; }
+  .cor-head .lt-seg, .cor-head .lt-signout { display: none; }
+  .cor-head .lt-search { width: 44px; padding: 0; }
+  .cor-head .lt-ctl:not(.icon) { padding: 0 12px; }
+  .lt-wide { display: none; }
+  .lt-narrow { display: inline; }
+  .lt-tabbar { position: fixed; z-index: 30; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 4px; padding: 6px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass-pop); box-shadow: var(--sh); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); }
+  .lt-tabbar > .cor-tab { flex: 1; min-height: 44px; }
+  .lt-tabbar > .cor-tab[aria-current="page"] { background: var(--accbg); color: var(--acc); font-weight: 600; }
+  .lt-tabbar > .cor-btn { flex: none; }
+  .lt-hero { padding-top: 20px; padding-bottom: 16px; gap: 18px; }
+  .lt-main { gap: 20px; }
+  .lt-col { gap: 16px; flex-basis: 100%; }
+  .lt-filter { min-height: 44px; }
+  .lt-desk { display: none !important; }
+}
+@media (max-width: 399px) {
+  .cor-head-name > span:not([aria-hidden]) { display: none; }
+}
+@media (min-width: 768px) {
+  .lt-phone { display: none !important; }
+}
+
+/* Without backdrop-filter, glass is solid so text keeps its contrast. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lt-glass, .lt-card, .lt-ctl, .lt-seg, .cor-head-name, .cor-notice, .lt-palette, .lt-tabbar { background: var(--glass-solid); }
+  .lt-scrim { background: var(--bg-base); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cor *, .cor *::before, .cor *::after { animation: none !important; transition: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

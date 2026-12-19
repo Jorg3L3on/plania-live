@@ -1,7 +1,12 @@
 import "server-only";
-import { and, asc, desc, eq, gte, lte, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, sql, type SQL } from "drizzle-orm";
+import { cacheLife, cacheTag } from "next/cache";
 import { getDb, runBatch } from "@/db";
-import { activity, projects, syncState } from "@/db/schema";
+import { activity, ideas, projects, rateLimit, syncState } from "@/db/schema";
+import { sortByAttention } from "@/lib/insight";
+import { IDEAS_TAG, SNAPSHOT_TAG } from "./cache-tags";
+import { IDEAS_DAY_MS, IDEAS_PER_DAY } from "./ideas";
+import { IDEAS_DAILY_KEY } from "./ideas-db";
 import type { IdeaRow } from "./ideas";
 import { dbIdeaStore } from "./ideas-db";
 import type { ActivityQuery } from "./mcp/tools";
@@ -56,4 +61,91 @@ export async function getRecentActivity(q: ActivityQuery): Promise<{ state: Sync
 /** «Mis ideas»: newest first, optionally for one project. */
 export async function getIdeas(project?: string, limit = 50): Promise<IdeaRow[]> {
   return dbIdeaStore(getDb()).list({ project, limit });
+}
+
+// ---------------------------------------------------------------------------
+// The screen's reads, cached. Plania writes through /api/sync, which expires SNAPSHOT_TAG; the ideas actions and
+// add_idea expire IDEAS_TAG. Between those writes a page or a pulse costs no query, so Neon can sleep.
+// `use cache: remote` keeps the entries in the host's shared cache (on Vercel, its runtime cache); with the default
+// in-memory handler a serverless instance would rarely see its own entries again. Locally it is plain memory.
+// The lifetime is a safety net in case a tag expiry is lost: a heartbeat arrives every 5 minutes anyway.
+// The MCP door keeps using the uncached functions above (its queries carry free date ranges).
+// ---------------------------------------------------------------------------
+
+/** The time of this request, for what a page dates against now. Call it only after the session was read. */
+export const requestTime = (): number => Date.now();
+
+const SNAPSHOT_LIFE = { stale: 0, revalidate: 300, expire: 3600 } as const;
+
+/** Sync state and every project, the ones that need the owner first. */
+export async function readHome(): Promise<{ state: SyncStateRow | null; projects: ProjectRow[] }> {
+  "use cache: remote";
+  cacheTag(SNAPSHOT_TAG);
+  cacheLife(SNAPSHOT_LIFE);
+  const { state, projects: rows } = await getHomeData();
+  return { state, projects: sortByAttention(rows) };
+}
+
+/** The newest feed lines, for all projects or one. */
+export async function readFeed(project: string | null, limit: number): Promise<ActivityRow[]> {
+  "use cache: remote";
+  cacheTag(SNAPSHOT_TAG);
+  cacheLife(SNAPSHOT_LIFE);
+  return (await getRecentActivity({ project: project ?? undefined, limit })).rows;
+}
+
+/** «Mis ideas», for all projects or one. */
+export async function readIdeas(project: string | null, limit = 50): Promise<IdeaRow[]> {
+  "use cache: remote";
+  cacheTag(IDEAS_TAG);
+  cacheLife(SNAPSHOT_LIFE);
+  return getIdeas(project ?? undefined, limit);
+}
+
+export type IdeaQuota = { used: number; limit: number; resetAt: Date | null };
+
+/** How many of today's 20 ideas are spent (screen and MCP together) and when the window ends. */
+export async function readIdeaQuota(): Promise<IdeaQuota> {
+  "use cache: remote";
+  cacheTag(IDEAS_TAG);
+  cacheLife({ stale: 0, revalidate: 60, expire: 300 });
+  const [row] = await getDb()
+    .select({ count: rateLimit.count, start: rateLimit.lastRequest })
+    .from(rateLimit)
+    .where(eq(rateLimit.key, IDEAS_DAILY_KEY));
+  const open = !!row && row.start > Date.now() - IDEAS_DAY_MS;
+  return {
+    used: open ? Math.min(row.count, IDEAS_PER_DAY) : 0,
+    limit: IDEAS_PER_DAY,
+    resetAt: open ? new Date(row.start + IDEAS_DAY_MS) : null,
+  };
+}
+
+/** `dataAt` moves only when a snapshot with changes is stored (a heartbeat leaves the project rows alone). */
+export type PulseRow = { syncAt: number | null; ok: boolean; dataAt: number | null; waiting: number; ideasAt: number | null };
+
+/** The few numbers the open tab polls for: when the last snapshot landed, what waits, when an idea last changed. */
+export async function readPulse(): Promise<PulseRow> {
+  "use cache: remote";
+  cacheTag(SNAPSHOT_TAG, IDEAS_TAG);
+  cacheLife(SNAPSHOT_LIFE);
+  const db = getDb();
+  const [stateRows, waitingRows, ideaRows] = await runBatch(db, (d) => [
+    d.select({ at: syncState.lastSyncAt, ok: syncState.lastOk }).from(syncState).where(eq(syncState.id, 1)),
+    d
+      .select({
+        n: sql<number>`coalesce(sum((${projects.data} -> 'te_toca' ->> 'count')::int), 0)::int`,
+        at: sql<string | null>`max(${projects.snapshotAt})`,
+      })
+      .from(projects),
+    d.select({ at: sql<string | null>`max(${ideas.updatedAt})` }).from(ideas),
+  ]);
+  const ms = (v: string | null | undefined) => (v ? new Date(v).getTime() : null);
+  return {
+    syncAt: stateRows[0]?.at?.getTime() ?? null,
+    ok: stateRows[0]?.ok ?? false,
+    dataAt: ms(waitingRows[0]?.at),
+    waiting: waitingRows[0]?.n ?? 0,
+    ideasAt: ms(ideaRows[0]?.at),
+  };
 }

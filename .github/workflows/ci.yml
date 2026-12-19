@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Dummy values (32+ characters) so the environment check and the build pass. No real secret lives in CI.
+      DATABASE_URL: postgres://ci:ci@localhost:5432/ci
+      PLANIA_LIGHT_SECRET: ci-only-not-a-secret-0000000000000000000000000000000000000000
+      BETTER_AUTH_SECRET: ci-only-not-a-secret-1111111111111111111111111111111111111111
+      BETTER_AUTH_URL: http://localhost:3000
+      OWNER_EMAIL: owner@example.com
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # Version from package.json's `packageManager` (pnpm 10).
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm audit --prod --audit-level high
+      - run: pnpm build
+      - run: pnpm budget

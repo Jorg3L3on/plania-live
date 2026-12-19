@@ -1,17 +1,32 @@
-import { Suspense } from "react";
+import Link from "next/link";
+import { Suspense, ViewTransition } from "react";
 import { NoAccess } from "@/components/auth/no-access";
-import { AutoRefresh } from "@/components/screen/auto-refresh";
+import { ActivityFeed } from "@/components/screen/activity-feed";
+import { Briefing, HomeClock, PulseRing, PulseStrip, TodayDelta, type Fact } from "@/components/screen/hero-facts";
+import { IdeasOnTheWay, Pager, Runs, StuckList, TocaHero, Total } from "@/components/screen/home";
 import { IdeaBar } from "@/components/screen/idea-bar";
 import { EmptyState, UpdateNotice } from "@/components/screen/notices";
 import { Shell, waitingOf } from "@/components/screen/shell";
+import { HomeSkeleton } from "@/components/screen/skeletons";
 import { Stream } from "@/components/screen/stream";
-import { getHomeData } from "@/server/screen-data";
+import { isPaused, openPrsOf, runningAcross, sparkOf, stuckOf, waitingAcross } from "@/lib/insight";
+import { readFeed, readHome, readIdeaQuota, readPulse, requestTime } from "@/server/screen-data";
 import { requireViewer } from "@/server/viewer";
+
+/** Enough of the feed for a day's pulse; the aside shows the first few lines. */
+const FEED_LIMIT = 200;
+const FEED_SHOWN = 5;
 
 /** Read-only home: what Plania local last reported. Nothing here makes Plania do anything. */
 export default function Home() {
   return (
-    <Suspense fallback={<HomeSkeleton />}>
+    <Suspense
+      fallback={
+        <ViewTransition exit="lt-out" default="none">
+          <HomeSkeleton />
+        </ViewTransition>
+      }
+    >
       <HomeContent />
     </Suspense>
   );
@@ -21,74 +36,86 @@ async function HomeContent() {
   const viewer = await requireViewer();
   if (viewer.access !== "owner") return <NoAccess name={viewer.name} />;
 
-  const { state, projects } = await getHomeData();
-  const lastSyncAt = state?.lastSyncAt?.toISOString() ?? null;
+  const [{ state, projects }, feed, pulse, quota] = await Promise.all([readHome(), readFeed(null, FEED_LIMIT), readPulse(), readIdeaQuota()]);
+  const synced = !!state?.lastSyncAt;
+  // Dates what looks stuck and where the sparklines end. The request is already dynamic (the session was read).
+  const now = requestTime();
+
+  const waiting = waitingAcross(projects);
+  const runs = runningAcross(projects);
+  const live = runs.filter((r) => !r.paused).length;
+  const prs = projects.filter((p) => !isPaused(p)).reduce((n, p) => n + openPrsOf(p.data).length, 0);
+  const facts: Fact[] = feed.map((a) => ({ at: a.at.getTime(), kind: a.kind, line: a.line, slug: a.projectSlug }));
+  const titles = Object.fromEntries(projects.map((p) => [p.slug, p.title]));
+  const stuck = projects.flatMap((p) => stuckOf(p, now).map((s) => ({ ...s, slug: p.slug, project: p.title })));
 
   return (
-    <Shell
-      active="corriente"
-      wide
-      lastSyncAt={lastSyncAt}
-      waiting={waitingOf(projects)}
-    >
-      <AutoRefresh />
-      <div className="cor-aura" aria-hidden />
+    <Shell active="corriente" wide pulse={pulse} waiting={waitingOf(projects)}>
       <UpdateNotice state={state} />
-      <main className="flex flex-1 flex-col">
-        {!lastSyncAt ? (
-          <EmptyState />
-        ) : (
-          <>
-            <section className="cor-hero" aria-label="Ahora">
-              <h1 className="cor-h1">
-                {state?.headline?.primary}
-                {state?.headline?.waiting && (
-                  <>
-                    <br />
-                    <span className="cor-amber">{state.headline.waiting}</span>
-                  </>
-                )}
-              </h1>
+      {!synced ? (
+        <main className="flex flex-1 flex-col justify-center">
+          <EmptyState rejected={state?.lastOk === false} />
+        </main>
+      ) : (
+        <ViewTransition enter="lt-in" default="none">
+          <div className="lt-home">
+            <main className="lt-home-main">
+              <TocaHero {...waiting} headline={state?.headline ?? null} />
+              <Pager count={waiting.count} />
+              <div className="lt-phone">
+                <Runs runs={runs} compact />
+              </div>
+              <Stream projects={projects} sparks={new Map(projects.map((p) => [p.slug, sparkOf(feed, p.slug, now)]))} now={now} />
+              {projects.length > 0 && <IdeaBar projects={projects.map((p) => ({ slug: p.slug, title: p.title }))} quota={quota} />}
+            </main>
+
+            <aside className="lt-home-side lt-home-pulse" aria-label="Pulso">
+              <PulseRing rows={facts} running={live} waiting={waiting.count} prs={prs} />
+              <PulseStrip rows={facts} />
               {state?.totals && (
-                <dl className="cor-totals">
-                  <Total label="En revisión" value={state.totals.in_review} />
-                  <Total label="Abiertos" value={state.totals.open} />
-                  <Total label="Hechos" value={state.totals.done} />
+                <dl className="lt-totals">
+                  <Total label="En revisión" value={state.totals.in_review} order={1}>
+                    <TodayDelta rows={facts} tone="pr" />
+                  </Total>
+                  <Total label="Abiertos" value={state.totals.open} order={2}>
+                    <TodayDelta rows={facts} tone="idea" />
+                  </Total>
+                  <Total label="Hechos" value={state.totals.done} order={3}>
+                    <TodayDelta rows={facts} tone="done" good />
+                  </Total>
                 </dl>
               )}
-            </section>
-            <Stream projects={projects} />
-          </>
-        )}
-      </main>
-      {lastSyncAt && projects.length > 0 && <IdeaBar projects={projects.map((p) => ({ slug: p.slug, title: p.title }))} />}
+              <IdeasOnTheWay projects={projects} />
+              <StuckList stuck={stuck} />
+            </aside>
+
+            <aside className="lt-home-side lt-home-now" aria-label="Ahora">
+              <div className="lt-desk lt-home-clock">
+                <HomeClock syncAt={pulse.syncAt} />
+                <Briefing rows={facts} />
+              </div>
+              <div className="lt-desk">
+                <Runs runs={runs} />
+              </div>
+              <section className="lt-glass flat lt-home-feed" aria-labelledby="actividad-h">
+                <div className="lt-card-head">
+                  <h2 id="actividad-h" className="cor-label">
+                    Actividad
+                  </h2>
+                  <Link href="/ideas" className="lt-cap lt-more">
+                    ver todo →
+                  </Link>
+                </div>
+                <ActivityFeed
+                  rows={feed.slice(0, FEED_SHOWN).map((a) => ({ id: a.id, slug: a.projectSlug, at: a.at.toISOString(), kind: a.kind, line: a.line }))}
+                  titles={titles}
+                />
+              </section>
+              <p className="lt-cap lt-readonly">Solo lectura · Plania decide</p>
+            </aside>
+          </div>
+        </ViewTransition>
+      )}
     </Shell>
-  );
-}
-
-const nf = new Intl.NumberFormat("es");
-
-function Total({ label, value }: { label: string; value: number }) {
-  return (
-    <div>
-      <dt className="cor-label">{label}</dt>
-      <dd className="cor-figure">{nf.format(value)}</dd>
-    </div>
-  );
-}
-
-function HomeSkeleton() {
-  return (
-    <div className="cor">
-      <div className="animate-pulse px-8 pt-24">
-        <div className="h-12 w-2/3 rounded bg-[var(--cor-raised)]" />
-        <div className="mt-3 h-12 w-1/2 rounded bg-[var(--cor-raised)]" />
-        <div className="mt-10 space-y-3">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-20 rounded-xl bg-[var(--cor-surface)]" />
-          ))}
-        </div>
-      </div>
-    </div>
   );
 }

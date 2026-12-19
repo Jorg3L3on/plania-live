@@ -3,7 +3,8 @@
  * memory-backed auth instance and fixture data:
  *
  *   rate limit (per IP) → OAuth access token (requireMcpAuth: signature, issuer, audience =
- *   the MCP URL, expiry) → the token's user is the owner → MCP tools.
+ *   the MCP URL, expiry) → rate limit (per token subject + client, hashed) → the token's user
+ *   is the owner → MCP tools.
  *
  * No cookies and no HMAC secret are read here: only `Authorization: Bearer <access token>`.
  */
@@ -11,7 +12,7 @@ import { requireMcpAuth } from "@better-auth/mcp";
 import { createMcpHandler } from "mcp-handler";
 import { MCP_SCOPE } from "@/lib/auth-config";
 import type { Auth } from "@/lib/auth-options";
-import type { RateLimitResult } from "@/server/rate-limit";
+import { hashedKey, type RateLimitResult } from "@/server/rate-limit";
 import type { IdeaStore } from "@/server/ideas";
 import { registerIdeaTools, registerReadTools, type McpReader } from "./tools";
 
@@ -25,8 +26,24 @@ export type McpRouteDeps = {
   /** True only for the owner (`OWNER_EMAIL`), re-checked on every request. */
   isOwner: (userId: string) => Promise<boolean>;
   rateLimit?: (request: Request) => Promise<RateLimitResult>;
+  /** Per token, after it verifies: receives `mcpTokenKey(claims)` (a hash; the token itself is never stored). */
+  tokenRateLimit?: (key: string) => Promise<RateLimitResult>;
+  /** Audit of refused requests that got past the token check. Errors are swallowed. */
+  onRejected?: (reason: McpRejection) => Promise<void>;
   now?: () => Date;
 };
+
+export type McpRejection = "forbidden" | "token_rate_limited";
+
+/**
+ * The per-token counter key: SHA-256 over the subject and the client (`azp`, else `client_id`), so no identifier
+ * sits in `rate_limit.key` in clear.
+ */
+export function mcpTokenKey(claims: { sub?: unknown; azp?: unknown; client_id?: unknown }): string {
+  const sub = typeof claims.sub === "string" ? claims.sub : "";
+  const client = typeof claims.azp === "string" ? claims.azp : typeof claims.client_id === "string" ? claims.client_id : "";
+  return hashedKey("mcptok", sub, client);
+}
 
 const INSTRUCTIONS =
   "Plania Light: ventana de solo lectura a Plania (el orquestador local de agentes del dueño), más una bandeja de ideas. " +
@@ -43,6 +60,14 @@ function jsonRpcError(status: number, message: string, headers?: HeadersInit) {
 }
 
 export function createMcpRoute(deps: McpRouteDeps): (request: Request) => Promise<Response> {
+  const reject = async (reason: McpRejection) => {
+    try {
+      await deps.onRejected?.(reason);
+    } catch {
+      // The audit must not change the answer.
+    }
+  };
+
   const mcp = createMcpHandler(
     (server) => {
       registerReadTools(server, deps.reader, deps.now);
@@ -57,7 +82,15 @@ export function createMcpRoute(deps: McpRouteDeps): (request: Request) => Promis
   const authed = requireMcpAuth(
     deps.auth,
     async (request, claims) => {
+      if (deps.tokenRateLimit) {
+        const limited = await deps.tokenRateLimit(mcpTokenKey(claims));
+        if (!limited.ok) {
+          await reject("token_rate_limited");
+          return jsonRpcError(429, "rate_limited", { "retry-after": String(limited.retryAfterS) });
+        }
+      }
       if (typeof claims.sub !== "string" || !(await deps.isOwner(claims.sub))) {
+        await reject("forbidden");
         return jsonRpcError(403, "forbidden");
       }
       return mcp(request);

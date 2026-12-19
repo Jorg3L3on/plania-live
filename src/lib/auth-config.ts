@@ -13,6 +13,20 @@ export function mcpResourceUrl(env: NodeJS.ProcessEnv = process.env): string {
   return `${lightOrigin(env)}/api/mcp`;
 }
 
+/** WebAuthn relying party ID: the host of `BETTER_AUTH_URL` (no port). Passkeys made for it work only there. */
+export function passkeyRpId(env: NodeJS.ProcessEnv = process.env): string {
+  return new URL(lightOrigin(env)).hostname;
+}
+
+/**
+ * Browsers run WebAuthn only in a secure context: https, or `localhost` in development. On a plain-http
+ * deploy the passkey panel says so instead of offering a button that can only fail.
+ */
+export function passkeysAvailable(env: NodeJS.ProcessEnv = process.env): boolean {
+  const url = new URL(lightOrigin(env));
+  return url.protocol === "https:" || url.hostname === "localhost";
+}
+
 /** Read scope for the six tools. Phase 4's `add_idea` can stay under it (the only write is an idea). */
 export const MCP_SCOPE = "plania:read";
 

@@ -1,5 +1,5 @@
 /**
- * The owner's usage page (`/uso`): how much of Light's own limits and of the free tiers this
+ * The usage half of the owner's Salud page (`/salud`): how much of Light's own limits and of the free tiers this
  * deploy uses. Read-only; the queries take any `Db` so tests run them on PGlite.
  */
 import { getTableName, is, sql } from "drizzle-orm";
