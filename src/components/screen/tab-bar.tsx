@@ -1,32 +1,31 @@
 "use client";
 
 import Link from "next/link";
-import { HealthIcon, IdeaIcon, PlusIcon, StreamIcon } from "./icons";
+import { PlusIcon } from "./icons";
 import { useCompose } from "./palette";
 
-/** The phone's frame: the three places and «Idea» under the thumb. Hidden from 768 px up, where the header has them. */
+const PLACES = [
+  { place: "corriente", href: "/", label: "Corriente" },
+  { place: "ideas", href: "/ideas", label: "Ideas" },
+  { place: "salud", href: "/salud", label: "Salud" },
+] as const;
+
+/**
+ * The phone's frame: a floating glass pill under the thumb with the three places and «+» for an idea. Hidden from
+ * 768 px up, where the header has them.
+ */
 export function TabBar({ active }: { active?: "corriente" | "ideas" | "salud" }) {
   const compose = useCompose();
   return (
     <nav className="lt-tabbar" aria-label="Secciones">
-      <Link href="/" aria-current={active === "corriente" ? "page" : undefined}>
-        <StreamIcon size={20} />
-        Corriente
-      </Link>
-      <Link href="/ideas" aria-current={active === "ideas" ? "page" : undefined}>
-        <IdeaIcon size={20} />
-        Ideas
-      </Link>
-      <button type="button" className="idea" onClick={compose}>
-        <span>
-          <PlusIcon size={18} />
-        </span>
-        Idea
+      {PLACES.map((p) => (
+        <Link key={p.place} href={p.href} className="cor-tab" aria-current={active === p.place ? "page" : undefined}>
+          {p.label}
+        </Link>
+      ))}
+      <button type="button" className="cor-btn primary icon" aria-label="Dejar una idea" onClick={compose}>
+        <PlusIcon size={18} />
       </button>
-      <Link href="/salud" aria-current={active === "salud" ? "page" : undefined}>
-        <HealthIcon size={20} />
-        Salud
-      </Link>
     </nav>
   );
 }

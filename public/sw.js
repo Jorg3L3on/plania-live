@@ -5,7 +5,7 @@
  * the session is ever stored here. A failed navigation answers with the cached /offline.html.
  * Bump VERSION when the shell list changes; old caches are deleted on activate.
  */
-const VERSION = "light-shell-v1";
+const VERSION = "light-shell-v2";
 const SHELL = [
   "/offline.html",
   "/offline.css",

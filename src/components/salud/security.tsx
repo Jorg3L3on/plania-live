@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { revokeClientAction, signOutOthersAction } from "@/app/actions/security";
 import { PasskeyIcon, usePasskeySupport } from "@/components/auth/auth-buttons";
 import { LocalTime, RelativeTime } from "@/components/screen/local-time";
@@ -32,10 +32,33 @@ export type SecurityPanelsProps = {
 
 type ClientError = { status?: number; code?: string } | null | undefined;
 
+/** A card's content: its mono label (the heading) and its rows. The card itself is drawn by the page. */
 function Panel({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
   return (
-    <section className="flex flex-col gap-3">
-      <h3 className="cor-label">{title}</h3>
+    <section className="sa-panel" aria-labelledby={id}>
+      <h3 id={id} className="cor-label">
+        {title}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+/** A part of a shared card (passkeys, the one-time code): its heading is a row title, not a label. */
+function SubPanel({ title, aside, sub, children }: { title: string; aside?: ReactNode; sub?: ReactNode; children?: ReactNode }) {
+  const id = useId();
+  return (
+    <section className="sa-panel" aria-labelledby={id}>
+      <div className="sa-row">
+        <div className="sa-row-text">
+          <h4 id={id} className="sa-row-title">
+            {title}
+          </h4>
+          {sub && <span className="sa-sub">{sub}</span>}
+        </div>
+        {aside}
+      </div>
       {children}
     </section>
   );
@@ -43,7 +66,7 @@ function Panel({ title, children }: { title: string; children: ReactNode }) {
 
 function ErrorText({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="text-sm" style={{ color: "var(--cor-red)" }}>
+    <p role="alert" className="lt-bad sa-error">
       {children}
     </p>
   );
@@ -54,7 +77,7 @@ function CopyButton({ text, label = "Copiar" }: { text: string; label?: string }
   return (
     <button
       type="button"
-      className="cor-btn secondary small"
+      className="lt-ctl"
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);
@@ -85,9 +108,9 @@ function ConfirmRow({
   onCancel: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2">
-      <span className="cor-text">{question}</span>
-      <button type="button" className="cor-btn amber small" disabled={pending} onClick={onConfirm}>
+    <div className="sa-confirm">
+      <span className="sa-confirm-q">{question}</span>
+      <button type="button" className="cor-btn small sa-danger" disabled={pending} onClick={onConfirm}>
         {pending ? "Un momento…" : action}
       </button>
       <button type="button" className="cor-btn quiet small" disabled={pending} onClick={onCancel}>
@@ -145,21 +168,30 @@ export function PasskeyPanel({ passkeys, available }: PasskeyPanelProps) {
   }
 
   return (
-    <Panel title="Passkeys">
-      {passkeys.length === 0 ? (
-        <p className="cor-text cor-muted">Ninguna passkey. Con una, entras sin contraseña.</p>
-      ) : (
-        <ul className="cor-list">
+    <SubPanel
+      title="Passkeys"
+      sub={passkeys.length === 0 ? "Ninguna passkey. Con una, entras sin contraseña." : undefined}
+      aside={
+        canAdd && !naming ? (
+          <button type="button" className="lt-ctl" onClick={() => setNaming(true)}>
+            <PasskeyIcon />
+            Añadir passkey
+          </button>
+        ) : undefined
+      }
+    >
+      {passkeys.length > 0 && (
+        <ul className="sa-list">
           {passkeys.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <div className="flex min-w-0 flex-col">
-                <span className="cor-text cor-ellipsis">{p.name || "Passkey sin nombre"}</span>
+            <li key={p.id} className="sa-row">
+              <span className="sa-row-text">
+                <span className="cor-ellipsis">{p.name || "Passkey sin nombre"}</span>
                 {p.createdAt && (
-                  <span className="cor-cap">
+                  <span className="sa-sub">
                     Añadida <LocalTime iso={p.createdAt} withDate />
                   </span>
                 )}
-              </div>
+              </span>
               {confirming === p.id ? (
                 <ConfirmRow
                   question="¿Quitar esta passkey?"
@@ -169,7 +201,7 @@ export function PasskeyPanel({ passkeys, available }: PasskeyPanelProps) {
                   onCancel={() => setConfirming(null)}
                 />
               ) : (
-                <button type="button" className="cor-btn quiet small" disabled={pending} onClick={() => setConfirming(p.id)}>
+                <button type="button" className="lt-ctl sa-quiet" disabled={pending} onClick={() => setConfirming(p.id)}>
                   Quitar
                 </button>
               )}
@@ -181,38 +213,30 @@ export function PasskeyPanel({ passkeys, available }: PasskeyPanelProps) {
       {!available && <p className="cor-cap">Las passkeys necesitan que Light se sirva por https.</p>}
       {available && !browserSupport && <p className="cor-cap">Este navegador no admite passkeys.</p>}
 
-      {canAdd &&
-        (naming ? (
-          <form
-            className="flex flex-wrap items-end gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void add(new FormData(event.currentTarget));
-            }}
-          >
-            <div className="flex min-w-48 flex-1 flex-col gap-1.5">
-              <label className="cor-label" htmlFor="passkey-name">
-                Nombre
-              </label>
-              <input id="passkey-name" name="name" className="cor-input w-full" maxLength={60} placeholder="Por ejemplo, iPhone" autoFocus />
-            </div>
-            <button type="submit" className="cor-btn primary small" disabled={pending}>
-              {pending ? "Esperando la passkey…" : "Crear passkey"}
-            </button>
-            <button type="button" className="cor-btn quiet small" disabled={pending} onClick={() => setNaming(false)}>
-              Cancelar
-            </button>
-          </form>
-        ) : (
-          <div>
-            <button type="button" className="cor-btn secondary small" onClick={() => setNaming(true)}>
-              <PasskeyIcon />
-              Añadir passkey
-            </button>
+      {canAdd && naming && (
+        <form
+          className="sa-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void add(new FormData(event.currentTarget));
+          }}
+        >
+          <div className="sa-field">
+            <label className="cor-label" htmlFor="passkey-name">
+              Nombre
+            </label>
+            <input id="passkey-name" name="name" className="cor-input w-full" maxLength={60} placeholder="Por ejemplo, iPhone" autoFocus />
           </div>
-        ))}
+          <button type="submit" className="cor-btn primary small" disabled={pending}>
+            {pending ? "Esperando la passkey…" : "Crear passkey"}
+          </button>
+          <button type="button" className="cor-btn quiet small" disabled={pending} onClick={() => setNaming(false)}>
+            Cancelar
+          </button>
+        </form>
+      )}
       {error && <ErrorText>{error}</ErrorText>}
-    </Panel>
+    </SubPanel>
   );
 }
 
@@ -282,17 +306,17 @@ export function TwoFactorPanel({ enabled }: TwoFactorPanelProps) {
     router.refresh();
   }
 
-  let body: ReactNode;
+  let body: ReactNode = null;
   if (stage.step === "password") {
     body = (
       <form
-        className="flex flex-wrap items-end gap-2"
+        className="sa-form"
         onSubmit={(event) => {
           event.preventDefault();
           void submitPassword(stage.mode, new FormData(event.currentTarget));
         }}
       >
-        <div className="flex min-w-48 flex-1 flex-col gap-1.5">
+        <div className="sa-field">
           <label className="cor-label" htmlFor="two-factor-password">
             Contraseña
           </label>
@@ -309,7 +333,7 @@ export function TwoFactorPanel({ enabled }: TwoFactorPanelProps) {
   } else if (stage.step === "verify") {
     body = (
       <div className="flex flex-col gap-3">
-        <p className="cor-text">Añade esta clave a tu app de autenticación (escríbela o pega el enlace) y escribe el código que muestre.</p>
+        <p className="lt-cap">Añade esta clave a tu app de autenticación (escríbela o pega el enlace) y escribe el código que muestre.</p>
         <div className="flex flex-col gap-1.5">
           <span className="cor-label">Clave</span>
           <div className="flex flex-wrap items-center gap-2">
@@ -327,7 +351,7 @@ export function TwoFactorPanel({ enabled }: TwoFactorPanelProps) {
           </div>
         </div>
         <form
-          className="flex flex-wrap items-end gap-2"
+          className="sa-form"
           onSubmit={(event) => {
             event.preventDefault();
             void verify(new FormData(event.currentTarget), stage.backupCodes);
@@ -360,7 +384,7 @@ export function TwoFactorPanel({ enabled }: TwoFactorPanelProps) {
   } else if (stage.step === "codes") {
     body = (
       <div className="flex flex-col gap-3">
-        <p className="cor-text">
+        <p className="lt-cap">
           Activado. Guarda estos códigos de respaldo: cada uno sirve una vez si no tienes la app a mano. No se vuelven a mostrar.
         </p>
         <ul className="grid grid-cols-2 gap-x-6 gap-y-1">
@@ -378,31 +402,31 @@ export function TwoFactorPanel({ enabled }: TwoFactorPanelProps) {
         </div>
       </div>
     );
-  } else {
-    body = (
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="cor-text">
-          {enabled ? "Activado: después de la contraseña, Light pide el código de tu app." : "Desactivado. Con él, la contraseña sola no basta para entrar."}
-        </p>
-        <button
-          type="button"
-          className="cor-btn secondary small"
-          onClick={() => {
-            setError(null);
-            setStage({ step: "password", mode: enabled ? "disable" : "enable" });
-          }}
-        >
-          {enabled ? "Desactivar" : "Activar"}
-        </button>
-      </div>
-    );
   }
 
+  const idle = stage.step === "idle";
   return (
-    <Panel title="Código de un solo uso">
+    <SubPanel
+      title="Código de un solo uso"
+      sub={idle ? (enabled ? "Activado: después de la contraseña, Light pide el código de tu app." : "Desactivado. Con él, la contraseña sola no basta para entrar.") : undefined}
+      aside={
+        idle ? (
+          <button
+            type="button"
+            className="lt-ctl"
+            onClick={() => {
+              setError(null);
+              setStage({ step: "password", mode: enabled ? "disable" : "enable" });
+            }}
+          >
+            {enabled ? "Desactivar" : "Activar"}
+          </button>
+        ) : undefined
+      }
+    >
       {body}
       {error && <ErrorText>{error}</ErrorText>}
-    </Panel>
+    </SubPanel>
   );
 }
 
@@ -430,26 +454,30 @@ export function SessionsPanel({ sessions }: SessionsPanelProps) {
   }
 
   return (
-    <Panel title="Sesiones">
-      <ul className="cor-list">
+    <Panel title={`Sesiones · ${sessions.length}`}>
+      <ul className="sa-list">
         {sessions.map((s) => (
-          <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="cor-text cor-ellipsis">{s.device}</span>
-              {s.current && <span className="cor-state ok">esta sesión</span>}
-            </div>
-            <span className="cor-cap">
-              Última vez <RelativeTime iso={s.lastSeenAt} />
+          <li key={s.id} className="sa-row">
+            <span className="sa-row-text">
+              <span className="cor-ellipsis">{s.device}</span>
+              <span className="sa-sub">
+                {s.current && <span className="lt-good">esta sesión · </span>}
+                {s.current ? "última vez " : "Última vez "}
+                <RelativeTime iso={s.lastSeenAt} />
+              </span>
             </span>
+            {s.current && <span aria-hidden className="sa-here" />}
           </li>
         ))}
       </ul>
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="cor-btn secondary small" disabled={pending || sessions.length <= 1} onClick={signOutOthers}>
-          {pending ? "Cerrando…" : "Cerrar las demás"}
-        </button>
-        {done && <span className="cor-cap">Cerradas. Un dispositivo puede tardar hasta 5 min en notarlo.</span>}
-      </div>
+      <button type="button" className="lt-ctl sa-wide-btn" disabled={pending || sessions.length <= 1} onClick={signOutOthers}>
+        {pending ? "Cerrando…" : "Cerrar las demás"}
+      </button>
+      {done && (
+        <span className="lt-cap" role="status">
+          Cerradas. Un dispositivo puede tardar hasta 5 min en notarlo.
+        </span>
+      )}
       {error && <ErrorText>{error}</ErrorText>}
     </Panel>
   );
@@ -486,16 +514,16 @@ export function ClientsPanel({ clients }: ClientsPanelProps) {
   }
 
   return (
-    <Panel title="Clientes conectados">
+    <Panel title={clients.length === 0 ? "Clientes conectados" : `Clientes conectados · ${clients.length}`}>
       {clients.length === 0 ? (
-        <p className="cor-text cor-muted">Ningún cliente conectado.</p>
+        <p className="lt-cap">Ningún cliente conectado.</p>
       ) : (
-        <ul className="cor-list">
+        <ul className="sa-list">
           {clients.map((c) => (
-            <li key={c.clientId} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <div className="flex min-w-0 flex-col">
-                <span className="cor-text cor-ellipsis">{c.name || "Cliente sin nombre"}</span>
-                <span className="cor-cap">
+            <li key={c.clientId} className="sa-row">
+              <span className="sa-row-text">
+                <span className="cor-ellipsis">{c.name || "Cliente sin nombre"}</span>
+                <span className="sa-sub">
                   {KIND_WORDS[c.kind]}
                   {" · "}
                   {c.lastUsedAt ? (
@@ -507,7 +535,7 @@ export function ClientsPanel({ clients }: ClientsPanelProps) {
                   )}
                   {!c.connected && " · sin permiso vigente"}
                 </span>
-              </div>
+              </span>
               {confirming === c.clientId ? (
                 <ConfirmRow
                   question="¿Revocar este cliente?"
@@ -517,7 +545,7 @@ export function ClientsPanel({ clients }: ClientsPanelProps) {
                   onCancel={() => setConfirming(null)}
                 />
               ) : (
-                <button type="button" className="cor-btn quiet small" disabled={pending} onClick={() => setConfirming(c.clientId)}>
+                <button type="button" className="lt-ctl sa-bad-ctl" disabled={pending} onClick={() => setConfirming(c.clientId)}>
                   Revocar
                 </button>
               )}

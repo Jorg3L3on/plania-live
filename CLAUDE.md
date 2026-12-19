@@ -13,7 +13,7 @@ Read-only window onto Plania plus an ideas inbox, on Vercel. Plan and phases: `d
 - Error responses list field paths, never values. The audit log (`src/server/audit.ts`) stores kinds and short details, never secrets, tokens or payloads.
 - The service worker (`public/sw.js`) caches the static shell only: never HTML, RSC payloads or `/api/`.
 - Screen reads go through the cached `read*` functions in `src/server/screen-data.ts`; whatever writes must expire `SNAPSHOT_TAG` or `IDEAS_TAG` (`src/server/cache-tags.ts`).
-- Look: Plania's Compañía tokens in `corriente.css` (a copy, keep in step), Light's own in `light.css`. Amber only for what waits on the owner. Animate transform and opacity only; no UI kit, no icon package.
+- Look: Light's own «cristal ambiente» (glowing floor, glass cards, pill controls), night and day, set by `html[data-theme]` (`src/lib/theme.ts`: the system's choice unless the owner picks one). Tokens, primitives and the shell in `light.css`; each screen's rules in its own file (`corriente.css`, `orbitas.css` + `project.css`, `ideas.css`, `salud.css`, `door.css`). Colours only through the tokens. Amber only for what waits on the owner. Animate transform and opacity only; no UI kit, no icon package.
 
 ## Commands
 

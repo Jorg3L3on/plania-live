@@ -12,8 +12,9 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    background_color: "#050507",
-    theme_color: "#050507",
+    // The night floor (light.css --bg-base): the manifest takes one colour, and night is the default look.
+    background_color: "#0a1022",
+    theme_color: "#0a1022",
     icons: [
       { src: "/icons/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

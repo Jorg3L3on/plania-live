@@ -2,13 +2,15 @@
 
 import { usePathname } from "next/navigation";
 import { useReportWebVitals } from "next/web-vitals";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useSyncExternalStore } from "react";
 import { VITAL_NAMES, vitalRouteOf } from "@/lib/health-view";
+import { applyTheme } from "@/lib/theme";
 
 // The installed-app plumbing, mounted once in the root layout. Renders nothing.
 // - Registers /sw.js after load, in production only (a worker caching dev chunks would fight HMR).
 // - Reports web vitals to /api/vitals as route patterns, never URLs.
 // - Keeps the browser's install prompt for Salud's install card (the event fires once, early, on any page).
+// - Puts the theme back on <html> (React's dev remount clears what the head script set) and syncs theme-color.
 
 // ---------------------------------------------------------------------------
 // Install prompt store
@@ -89,6 +91,10 @@ export function AppRuntime() {
   }, [pathname]);
 
   useReportWebVitals(reportVital);
+
+  useLayoutEffect(() => {
+    applyTheme();
+  }, []);
 
   useEffect(() => {
     const onPrompt = (e: Event) => {

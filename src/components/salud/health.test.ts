@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  auditTone,
   beatLabel,
   beatLine,
+  beatRuns,
+  beatVerdict,
   byTightest,
+  headroomLine,
   formatAmount,
   formatVital,
   pctLabel,
@@ -103,5 +107,46 @@ describe("free tiers", () => {
     expect(pctLabel(180)).toBe("180 %");
     expect(formatAmount(31 * 1024 ** 2, "bytes")).toBe("31,0 MB");
     expect(formatAmount(19000, "al mes")).toBe("19.000 al mes");
+  });
+});
+
+describe("salud view", () => {
+  it("draws the beat as runs, so a gap is one stretch", () => {
+    const ticks = (["ok", "ok", "none", "none", "none", "bad", "ok"] as const).map((state) => ({ state }));
+    expect(beatRuns(ticks)).toEqual([
+      { state: "ok", start: 0, length: 2 },
+      { state: "none", start: 2, length: 3 },
+      { state: "bad", start: 5, length: 1 },
+      { state: "ok", start: 6, length: 1 },
+    ]);
+    expect(beatRuns([])).toEqual([]);
+  });
+
+  it("says whether the beat is steady and how many syncs were refused", () => {
+    expect(beatVerdict({ beaten: 288, rejected: 0, longestGapMin: 0 }, 5)).toEqual({
+      title: "Latido constante",
+      steady: true,
+      refused: "Sin rechazos en 24 h",
+    });
+    expect(beatVerdict({ beaten: 200, rejected: 1, longestGapMin: 15 }, 5)).toMatchObject({ title: "Latido con huecos", steady: false, refused: "1 sync rechazado en 24 h" });
+    expect(beatVerdict({ beaten: 0, rejected: 3, longestGapMin: 1440 }, 5)).toMatchObject({ title: "Sin latido en 24 h", refused: "3 syncs rechazados en 24 h" });
+  });
+
+  it("explains the gauge closest to its limit in one line", () => {
+    const rows = [
+      { label: "Neon · cómputo", used: 82, limit: 100 },
+      { label: "Vercel · invocaciones de funciones", used: 12, limit: 100 },
+    ];
+    expect(headroomLine(rows, 5)).toBe("Lo más cerca de su límite es el cómputo de Neon (82 %): cada sync lo mantiene despierto 5 min. El resto va holgado.");
+    expect(headroomLine([rows[1], { label: "Otra", used: 90, limit: 100 }], 5)).toBe("Lo más cerca de su límite es las funciones de Vercel (12 %).");
+    expect(headroomLine([{ label: "Neon · almacenamiento", used: 0, limit: 10 }], 5)).toBeNull();
+    expect(headroomLine([], 5)).toBeNull();
+  });
+
+  it("colours log kinds: failures bad, getting in good, the rest plain", () => {
+    expect(auditTone("sign_in_failed")).toBe("bad");
+    expect(auditTone("sync_rejected")).toBe("bad");
+    expect(auditTone("sign_in")).toBe("good");
+    expect(auditTone("idea_added")).toBeNull();
   });
 });

@@ -1,0 +1,203 @@
+/* Ideas (/ideas) and the shared idea pieces: the composer (idea-bar.tsx: the Ideas page's hero card, a docked glass
+   pill at the foot of other screens, a bottom sheet on a phone), the quota and the ideas on their way
+   (idea-figures.tsx), my ideas (my-ideas.tsx), the activity feed (activity-feed.tsx). Owned by the Ideas screen.
+   Colours come from light.css's tokens only. */
+
+/* ---------------------------------------------------------------------------------------------------------------
+   The page: three columns (figures, the composer and my ideas, the activity) that stack on a phone
+   --------------------------------------------------------------------------------------------------------------- */
+
+.lt-ideas { position: relative; flex: 1; display: flex; flex-wrap: wrap; gap: 40px; padding: 24px var(--lt-pad) 32px; }
+.lt-ideas-side { flex: 1 1 240px; min-width: 0; display: flex; flex-direction: column; gap: 28px; padding-top: 8px; }
+.lt-ideas-feed { flex-basis: 260px; gap: 14px; }
+.lt-ideas-feed-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.lt-ideas-feed-head > h2 { margin: 0; }
+.lt-ideas-main { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+
+/* Today's quota: a ring (dotted ticks, a track, the share spent) and what is left */
+.lt-qring { display: flex; align-items: center; gap: 16px; }
+.lt-qring > svg { flex: none; color: var(--t1); font-family: var(--sans); }
+.lt-qring-ticks { stroke: var(--t3); }
+.lt-qring-track { stroke: var(--line); }
+.lt-qring-fill { stroke: var(--acc); }
+.lt-qring-fill.bad { stroke: var(--bad); }
+.lt-qring-unit { font-family: var(--mono); }
+.lt-qring-text { display: flex; flex-direction: column; gap: 2px; }
+.lt-qring-text > b { font-size: 15px; font-weight: 600; }
+
+/* Three thin numerals: the label is the dt (first in the markup), the number shows on top */
+.lt-ideas-figs { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.lt-ideas-figs > div { display: flex; flex-direction: column-reverse; min-width: 0; }
+.lt-ideas-figs .cor-figure { line-height: 1.45; }
+
+/* The ideas on their way: five bars by stage, their names and counts under them */
+.lt-way { display: flex; flex-direction: column; gap: 10px; }
+.lt-way-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.lt-way-head > h2 { margin: 0; }
+.lt-way-bars { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; align-items: end; height: 56px; }
+.lt-way-bars > span { border-radius: 6px; background: var(--acc); opacity: 0.55; transform-origin: bottom; animation: lt-grow 0.7s var(--lt-ease) backwards; animation-delay: calc(var(--i, 0) * 80ms + 200ms); }
+.lt-way-bars > span.mid { opacity: 0.7; }
+.lt-way-bars > span.top { opacity: 1; }
+.lt-way-bars > span.empty { background: var(--line); opacity: 1; }
+.lt-way-labels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; font-size: 11.5px; color: var(--t2); }
+.lt-way-labels > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lt-way-labels b { display: block; font-family: var(--mono); font-weight: 500; color: var(--t1); }
+.lt-ideas-coda { margin: auto 0 0; color: var(--t3); }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   The composer, Light's one write. Three looks from one form: .hero (the Ideas page's glass card), docked (a glass
+   pill at the foot of the page, from 768px), and on a phone a bottom sheet. .lt-full-only shows in the card and the
+   sheet; .lt-dock-only in the docked pill.
+   --------------------------------------------------------------------------------------------------------------- */
+
+.lt-composer { display: flex; flex-direction: column; gap: 8px; }
+.lt-grab { display: none; }
+.lt-composer-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.lt-composer-head > .cor-label.low { color: var(--t1); }
+.lt-composer-head > .cor-label.bad { color: var(--bad); }
+.lt-composer-title { margin: 0; }
+.lt-composer-field { position: relative; flex: 1; min-width: 0; display: flex; }
+.lt-composer-text { flex: 1; min-width: 0; color: var(--t1); font: inherit; resize: none; field-sizing: content; }
+.lt-composer-quota, .lt-composer-count { flex: none; font-family: var(--mono); font-size: 11px; color: var(--t3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lt-composer-quota.low { color: var(--t1); }
+.lt-composer-quota.bad, .lt-composer-count.bad { color: var(--bad); }
+.lt-composer-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.lt-composer-send { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.lt-composer-said { margin: 0; font-size: 13px; color: var(--t2); }
+.lt-composer-said.bad { color: var(--bad); }
+/* what was just sent flies up out of the box (transform and opacity) */
+.lt-ghost { position: absolute; left: 0; right: 0; top: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t1); pointer-events: none; animation: lt-fly 0.5s var(--lt-ease) forwards; }
+
+/* the project: a pill select (docked, or with many projects), else buttons */
+.lt-pick-select { flex: none; min-height: 44px; max-width: 220px; padding: 0 34px 0 16px; border-radius: 999px; border: 1px solid var(--line); color: var(--t1); font: inherit; font-size: 13px; font-weight: 500; text-overflow: ellipsis; cursor: pointer; appearance: none; background: linear-gradient(45deg, transparent 50%, var(--t3) 50%) calc(100% - 19px) 50% / 5px 5px no-repeat, linear-gradient(135deg, var(--t3) 50%, transparent 50%) calc(100% - 14px) 50% / 5px 5px no-repeat, var(--glass); }
+.lt-pick-select:hover { border-color: var(--line2); }
+.lt-pick-select option { background: var(--glass-solid); color: var(--t1); }
+.lt-picks { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; min-height: 44px; padding: 3px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+.lt-pick { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--t2); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.lt-pick:hover { color: var(--t1); }
+.lt-pick[aria-checked="true"] { background: var(--glass2); color: var(--t1); }
+
+/* what you just sent, with «Deshacer» until Plania picks it up */
+.lt-sents { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.lt-sent { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 4px 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); font-size: 13px; color: var(--t2); animation: lt-rise 0.5s var(--lt-ease) backwards; }
+.lt-sent > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lt-sent b { font-weight: 600; color: var(--t1); }
+
+/* the hero card (Ideas.html): 32px of room, the big title, a roomy text area */
+.lt-composer.hero { gap: 16px; padding: 32px; }
+.lt-composer.hero .lt-composer-form { display: flex; flex-direction: column; gap: 16px; }
+.lt-composer.hero .lt-composer-text,
+.lt-composer[data-open] .lt-composer-text { min-height: calc(3lh + 30px); max-height: 18rem; padding: 14px 16px; border-radius: 20px; border: 1px solid var(--line); background: var(--glass); font-size: 15px; line-height: 1.5; }
+.lt-composer.hero .lt-composer-text:hover { border-color: var(--line2); }
+.lt-composer.hero .lt-ghost { left: 17px; right: 17px; top: 15px; }
+.lt-composer.hero .lt-dock-only { display: none; }
+
+@media (min-width: 768px) {
+  /* docked: a floating pill at the foot of the page, centred; inside a column it sits at the column's foot */
+  .lt-composer:not(.hero) { position: sticky; bottom: 20px; z-index: 10; align-self: center; width: min(760px, 100% - 2 * var(--lt-pad)); margin: auto auto 20px; }
+  .lt-col > .lt-composer:not(.hero) { position: static; align-self: stretch; width: auto; margin: auto 0 0; }
+  .lt-composer:not(.hero) .lt-full-only, .lt-composer:not(.hero) .lt-grab { display: none; }
+  .lt-composer:not(.hero) .lt-composer-form { display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); box-shadow: var(--sh); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); }
+  .lt-composer:not(.hero) .lt-composer-form.lock { padding-left: 20px; }
+  .lt-composer:not(.hero) .lt-composer-form:has(.lt-composer-text:focus-visible) { border-color: var(--line2); outline: 2px solid var(--acc); outline-offset: 2px; }
+  .lt-composer:not(.hero) .lt-pick-select { min-height: 40px; }
+  .lt-composer:not(.hero) .lt-composer-text { min-height: 44px; max-height: 10rem; padding: 12px 0; border: 0; background: none; font-size: 14.5px; line-height: 20px; }
+  .cor .lt-composer:not(.hero) .lt-composer-text:focus-visible { outline: none; }
+  /* floating over the page, the receipts and messages take the nearly opaque glass */
+  .lt-composer:not(.hero) .lt-sent { background: var(--glass-pop); }
+  .lt-composer:not(.hero) .lt-composer-said { align-self: flex-start; padding: 8px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass-pop); }
+}
+
+/* ---------------------------------------------------------------------------------------------------------------
+   My ideas: a glass panel on the Ideas page; rows anywhere
+   --------------------------------------------------------------------------------------------------------------- */
+
+.lt-mine { display: flex; flex-direction: column; padding: 20px 24px 12px; }
+.lt-mine-body { display: flex; flex-direction: column; gap: 6px; }
+.lt-mine-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding-bottom: 6px; }
+.lt-mine-head > h2 { margin: 0; }
+.lt-mine-empty { margin: 0; padding: 10px 0 14px; }
+/* small segmented filters (my ideas, the activity) */
+.lt-mini-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.lt-mini-tabs > .cor-tab { min-height: 32px; padding: 0 12px; font-size: 12.5px; }
+.lt-ideas-list { margin: 0; padding: 0; list-style: none; }
+.lt-idea { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; border-top: 1px solid var(--line); animation: lt-fade var(--lt-base) ease-out backwards; }
+.lt-idea-text { flex: 1; min-width: 0; }
+.lt-idea-text > b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 600; overflow-wrap: anywhere; }
+.lt-idea-text > .lt-cap { display: block; }
+.lt-idea.out .lt-idea-text > b { font-weight: 500; color: var(--t3); text-decoration: line-through; }
+.lt-idea-end { flex: none; display: flex; align-items: center; gap: 4px; max-width: 55%; }
+.lt-idea-state { font-family: var(--mono); font-size: 11.5px; color: var(--t2); text-align: right; }
+.lt-idea-state.good { color: var(--good); }
+.lt-idea-state.quiet { color: var(--t3); }
+a.lt-idea-state { display: inline-flex; align-items: center; min-height: 36px; }
+a.lt-idea-state:hover { text-decoration: underline; }
+.lt-idea-end > .cor-btn { min-height: 36px; }
+.lt-undo { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 4px 4px 4px 16px; border-radius: 999px; border: 1px dashed var(--line2); color: var(--t2); font-size: 13px; animation: lt-fade var(--lt-base); }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   The activity feed: a mono time and a sentence per line; amber only for what waits on the owner. The card around
+   it is the page's; with boxToday, «Hoy» gets its own flat glass card and earlier days stay unboxed.
+   --------------------------------------------------------------------------------------------------------------- */
+
+.lt-feed { display: flex; flex-direction: column; gap: 14px; }
+.lt-feed-day { display: flex; flex-direction: column; gap: 10px; padding: 4px 18px; }
+.lt-feed-day.lt-glass { padding: 18px; }
+.lt-feed-day > h3 { margin: 0; }
+.lt-feed-lines { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--t2); }
+.lt-feed-lines > li { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; }
+.lt-feed-time { font-family: var(--mono); color: var(--t3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lt-feed-lines > li.new .lt-feed-time { color: var(--acc); }
+.lt-feed-line { min-width: 0; overflow-wrap: anywhere; }
+.lt-feed-line.toca { color: var(--amber); }
+.lt-feed-project { color: var(--t3); }
+.lt-feed-project:hover { color: var(--acc); }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   A phone (below 768px): the composer first, then the figures, then the activity; the docked composer is a bottom
+   sheet (MovilIdea.html) the tab bar opens; my ideas lose their panel
+   --------------------------------------------------------------------------------------------------------------- */
+
+.lt-toast { display: none; }
+.lt-sheet-scrim { display: none; }
+
+@media (max-width: 767px) {
+  .lt-ideas { gap: 28px; padding-top: 16px; }
+  .lt-ideas-side { flex-basis: 100%; padding-top: 0; }
+  .lt-ideas-main { order: -1; flex-basis: 100%; gap: 16px; }
+
+  .lt-composer .lt-dock-only { display: none; }
+  .lt-composer:not(.hero) { display: none; }
+  .lt-composer[data-open] { position: fixed; z-index: 36; left: 0; right: 0; bottom: 0; display: flex; gap: 14px; max-height: calc(100svh - 24px); overflow-y: auto; overscroll-behavior: contain; padding: 12px 20px calc(24px + env(safe-area-inset-bottom, 0px)); border-radius: 32px 32px 0 0; border: 1px solid var(--line); border-bottom: 0; background: var(--glass-pop); box-shadow: var(--sh); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); animation: lt-sheet var(--lt-base) var(--lt-ease); }
+  .lt-composer[data-open] .lt-grab { display: block; align-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--t3); opacity: 0.5; }
+  .lt-composer[data-open] .lt-composer-form { display: flex; flex-direction: column; gap: 14px; }
+  .lt-composer.hero { gap: 14px; padding: 20px; }
+  .lt-composer.hero .lt-composer-form { gap: 14px; }
+  .lt-composer:is(.hero, [data-open]) .lt-composer-text { min-height: calc(4lh + 30px); font-size: 16px; }
+  .lt-composer:is(.hero, [data-open]) .lt-composer-foot { flex-direction: column; align-items: stretch; gap: 14px; }
+  .lt-composer:is(.hero, [data-open]) .lt-composer-send { flex-direction: column-reverse; align-items: stretch; gap: 10px; }
+  .lt-composer:is(.hero, [data-open]) .lt-composer-send > .cor-btn { min-height: 52px; font-size: 15px; }
+  .lt-composer:is(.hero, [data-open]) .lt-composer-note { text-align: center; color: var(--t3); }
+  .lt-composer:is(.hero, [data-open]) .lt-pick-select { max-width: none; width: 100%; }
+  /* the project as a row of pills */
+  .lt-picks { display: flex; gap: 6px; min-height: 0; padding: 0; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .lt-pick { min-height: 44px; border: 1px solid var(--line); background: var(--glass); color: var(--t1); }
+  .lt-pick[aria-checked="true"] { border-color: var(--acc); background: var(--accbg); color: var(--acc); font-weight: 600; }
+
+  .lt-sheet-scrim { position: fixed; inset: 0; z-index: 35; display: block; border: 0; background: var(--scrim); animation: lt-fade var(--lt-fast) ease-out; }
+  .lt-toast { position: fixed; z-index: 31; left: 16px; right: 16px; bottom: calc(var(--lt-tabbar) + 8px); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 4px 4px 18px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass-pop); box-shadow: var(--sh); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); color: var(--t1); font-size: 13.5px; animation: lt-rise var(--lt-base) var(--lt-ease) backwards; }
+  .lt-toast > .cor-btn { min-height: 44px; }
+
+  .lt-mine { padding: 0 6px; border: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .lt-mine-head { min-height: 32px; }
+  .lt-mini-tabs > .cor-tab { min-height: 44px; }
+  .lt-idea { min-height: 60px; }
+  .lt-idea-end > .cor-btn, a.lt-idea-state { min-height: 44px; }
+  .lt-undo > .cor-btn { min-height: 44px; }
+  .lt-sent > .cor-btn { min-height: 44px; }
+}
+
+/* Without backdrop-filter, glass is solid so text keeps its contrast. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .lt-picks, .lt-composer:not(.hero) .lt-composer-form { background: var(--glass-solid); }
+}

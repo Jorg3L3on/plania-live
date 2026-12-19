@@ -1,22 +1,18 @@
 @import "tailwindcss";
+/* light.css: tokens, primitives and the shell. Then one file per screen, each owned by that screen. */
+@import "./light.css";
 @import "./corriente.css";
 @import "./orbitas.css";
-@import "./light.css";
+@import "./project.css";
+@import "./ideas.css";
 @import "./salud.css";
+@import "./door.css";
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter);
+  --font-mono: var(--font-jetbrains);
 }
 
-/* Plania is dark-only: one palette (corriente.css), no light theme. */
-:root {
-  color-scheme: dark;
-}
-html {
-  background: #050507;
-}
 body {
-  background: var(--cor-bg);
-  color: var(--cor-text);
+  color: var(--t1);
 }

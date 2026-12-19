@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { TONE_LABELS, groupByDay, toneOf, type Tone } from "@/lib/insight";
 import { useNow } from "./clock";
-import { ShortAge } from "./local-time";
+import { LocalTime } from "./local-time";
 import { useLastSeen } from "./seen";
 
 export type FeedRow = { id: number; slug: string; at: string; kind: string; line: string };
@@ -12,15 +12,17 @@ export type FeedRow = { id: number; slug: string; at: string; kind: string; line
 const TONES: Tone[] = ["toca", "agent", "pr", "idea", "done", "other"];
 
 /**
- * One line per event, newest first: a mark for what kind it is, the project, the line, how long ago. With `filters`
- * the kinds become chips; with `byDay` the lines are grouped under «Hoy», «Ayer» and the date. Lines newer than the
- * last visit are tinted.
+ * One line per event, newest first: a mono time and a sentence, amber only when it is about something waiting on the
+ * owner. With `filters` the kinds become small tabs; with `byDay` the lines are grouped under «Hoy», «Ayer» and the
+ * date («Hoy» in a flat glass card with `boxToday`). Lines newer than the last visit have their time in the accent.
+ * The card around the feed, and its heading, belong to the page.
  */
 export function ActivityFeed({
   rows,
   titles,
   filters = false,
   byDay = false,
+  boxToday = false,
   empty = "Sin actividad reciente.",
 }: {
   rows: FeedRow[];
@@ -28,12 +30,14 @@ export function ActivityFeed({
   titles?: Record<string, string>;
   filters?: boolean;
   byDay?: boolean;
+  /** With `byDay`: today's lines sit in a small flat glass card, earlier days stay unboxed (the Ideas page). */
+  boxToday?: boolean;
   empty?: string;
 }) {
   const [only, setOnly] = useState<Tone | null>(null);
   const now = useNow(60_000);
   const seen = useLastSeen();
-  if (rows.length === 0) return <p className="cor-text py-3">{empty}</p>;
+  if (rows.length === 0) return <p className="lt-cap">{empty}</p>;
 
   const toned = rows.map((r) => ({ ...r, tone: toneOf(r), date: new Date(r.at) }));
   const counts = new Map<Tone, number>();
@@ -51,39 +55,52 @@ export function ActivityFeed({
   return (
     <div className="lt-feed">
       {filters && counts.size > 1 && (
-        <div className="lt-filters mb-2" role="group" aria-label="Filtrar actividad">
-          <button type="button" className="lt-filter" aria-pressed={only === null} onClick={() => setOnly(null)}>
-            Todo<span>{rows.length}</span>
+        <div className="lt-mini-tabs" role="group" aria-label="Filtrar actividad">
+          <button type="button" className="cor-tab" aria-pressed={only === null} onClick={() => setOnly(null)}>
+            Todo<span className="lt-sr"> ({rows.length})</span>
           </button>
           {TONES.filter((t) => counts.has(t)).map((t) => (
-            <button key={t} type="button" className="lt-filter" aria-pressed={only === t} onClick={() => setOnly(only === t ? null : t)}>
+            <button key={t} type="button" className="cor-tab" aria-pressed={only === t} onClick={() => setOnly(only === t ? null : t)}>
               {TONE_LABELS[t]}
-              <span>{counts.get(t)}</span>
+              <span className="lt-sr"> ({counts.get(t)})</span>
             </button>
           ))}
         </div>
       )}
-      {groups.map((g) => (
-        <div key={g.label} className="lt-feed">
-          {g.label && <h3 className="cor-label lt-day">{g.label}</h3>}
-          {g.rows.map((a) => (
-            <div key={a.id} className={`lt-feed-row${seen !== null && a.date.getTime() > seen ? " new" : ""}`}>
-              <span aria-hidden className={`lt-mark ${a.tone}`} />
-              <span>
-                {titles && (
-                  <Link href={`/p/${a.slug}`} className="mr-1.5 hover:underline">
-                    <b>{titles[a.slug] ?? a.slug}</b>
-                  </Link>
-                )}
-                {a.line}
-              </span>
-              <span className="cor-cap">
-                <ShortAge iso={a.date.toISOString()} />
-              </span>
-            </div>
-          ))}
-        </div>
-      ))}
+      {shown.length === 0 && <p className="lt-cap">Nada de este tipo.</p>}
+      {groups.map((g) => {
+        const boxed = boxToday && g.label === "Hoy";
+        const Group = g.label ? "section" : "div";
+        return (
+          <Group key={g.label || "all"} className={g.label ? (boxed ? "lt-feed-day lt-glass flat" : "lt-feed-day") : "lt-feed-all"} aria-label={g.label || undefined}>
+            {g.label && <h3 className="cor-label">{g.label}</h3>}
+            <ul className="lt-feed-lines">
+              {g.rows.map((a) => {
+                const fresh = seen !== null && a.date.getTime() > seen;
+                return (
+                  <li key={a.id} className={fresh ? "new" : undefined}>
+                    <span className="lt-feed-time">
+                      <LocalTime iso={a.date.toISOString()} withDate={!g.label} />
+                      {fresh && <span className="lt-sr"> (nuevo)</span>}
+                    </span>
+                    <span className={a.tone === "toca" ? "lt-feed-line toca" : "lt-feed-line"}>
+                      {a.line}
+                      {titles && (
+                        <>
+                          {" "}
+                          <Link href={`/p/${a.slug}`} className="lt-feed-project">
+                            · {titles[a.slug] ?? a.slug}
+                          </Link>
+                        </>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </Group>
+        );
+      })}
     </div>
   );
 }

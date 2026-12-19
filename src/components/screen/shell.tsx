@@ -6,13 +6,21 @@ import { LivePulse } from "./live-pulse";
 import { Palette, PaletteButton } from "./palette";
 import { StaleBanner, SyncStatus } from "./sync-status";
 import { TabBar } from "./tab-bar";
+import { ThemeSwitch } from "./theme-switch";
 
 export type Place = "corriente" | "ideas" | "salud";
 
+const PLACES: { place: Place; href: string; label: string }[] = [
+  { place: "corriente", href: "/", label: "Corriente" },
+  { place: "ideas", href: "/ideas", label: "Ideas" },
+  { place: "salud", href: "/salud", label: "Salud" },
+];
+
 /**
- * Plania's Compañía frame: the global header (the name, the places, the live light, what waits on the owner in
- * amber) over a near-black floor, and on a phone a tab bar at the thumb. `wide` pages (the stream) run edge to edge;
- * the rest keep a reading width. Without `pulse` it is the frame alone: what a page shows while its data loads.
+ * Light's frame: floating glass pills over the glowing floor. On the left the name and the places (a segmented pill),
+ * on the right search, the sync light, what waits on the owner in amber, the theme and «Salir»; on a phone the places
+ * move to a tab bar at the thumb. `wide` pages run edge to edge; the rest keep a reading width. Without `pulse` it is
+ * the frame alone: what a page shows while its data loads.
  */
 export function Shell({
   children,
@@ -35,31 +43,34 @@ export function Shell({
         Saltar al contenido
       </a>
       <header className="cor-head">
-        <nav className="cor-head-left" aria-label="Plania Light">
+        <div className="cor-head-left">
           <Link href="/" className="cor-head-name">
+            <span aria-hidden className="cor-agent still" />
             Plania <span>Light</span>
           </Link>
-          <Link href="/" className="cor-tab" aria-current={active === "corriente" ? "page" : undefined}>
-            Corriente
-          </Link>
-          <Link href="/ideas" className="cor-tab" aria-current={active === "ideas" ? "page" : undefined}>
-            Ideas
-          </Link>
-          <Link href="/salud" className="cor-tab" aria-current={active === "salud" ? "page" : undefined}>
-            Salud
-          </Link>
-        </nav>
+          <nav className="lt-seg" aria-label="Plania Light">
+            {PLACES.map((p) => (
+              <Link key={p.place} href={p.href} className="cor-tab" aria-current={active === p.place ? "page" : undefined}>
+                {p.label}
+              </Link>
+            ))}
+          </nav>
+        </div>
         <div className="cor-head-right">
           <PaletteButton />
           {pulse && <SyncStatus lastSyncAt={pulse.syncAt} />}
           {waiting && waiting.count > 0 && (
-            <Link href={waiting.href} className="cor-btn amber">
-              <span aria-hidden className="cor-you flat" />
-              {waiting.count === 1 ? "1 te espera" : `${waiting.count} te esperan`}
+            <Link href={waiting.href} className="lt-ctl amber" aria-label={waiting.count === 1 ? "1 te espera" : `${waiting.count} te esperan`}>
+              <span aria-hidden className="cor-you" />
+              <span aria-hidden>
+                {waiting.count}
+                <span className="lt-wide">{waiting.count === 1 ? " te espera" : " te esperan"}</span>
+              </span>
             </Link>
           )}
+          <ThemeSwitch />
           {pulse !== undefined && (
-            <span className="lt-out">
+            <span className="lt-signout">
               <SignOutButton />
             </span>
           )}

@@ -1,74 +1,118 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { IDEA_STAGE_LABELS, RAIL_LABELS } from "@/lib/rail";
+import { IDEA_STAGE_SHORT, pagerMarks, runsOverflow } from "@/lib/corriente-view";
+import { IDEA_STAGE_LABELS, RAIL_LABELS, TE_TOCA_VERBS } from "@/lib/rail";
 import { funnelOf, type ProjectLike, type Run, type Stuck, type Waiting } from "@/lib/insight";
 import { CheckIcon } from "./icons";
-import { Elapsed, LocalTime } from "./local-time";
-import { TE_TOCA_VERBS } from "@/lib/rail";
+import { Elapsed, LocalTime, TodayLabel } from "./local-time";
 
 const nf = new Intl.NumberFormat("es");
 const i = (n: number) => ({ "--i": n }) as CSSProperties;
 
-export function Tile({ label, value, order, children }: { label: string; value: number; order: number; children: ReactNode }) {
+/** One of the three totals: a thin numeral over its name, and today's change under both. */
+export function Total({ label, value, order, children }: { label: string; value: number; order: number; children: ReactNode }) {
   return (
-    <div className="lt-tile lt-rise" style={i(order)}>
-      <dt className="cor-label">{label}</dt>
+    <div className="lt-total lt-rise" style={i(order)}>
+      <dt className="lt-cap">{label}</dt>
       <dd className="cor-figure">{nf.format(value)}</dd>
       <dd className="cor-cap">{children}</dd>
     </div>
   );
 }
 
-/** «Te toca» across projects: the first thing that waits in full, the rest as lines. Answered in Plania, never here. */
-export function Inbox({ items, count, more }: { items: Waiting[]; count: number; more: number }) {
-  if (count === 0) {
+/**
+ * The hero. When something waits on the owner: the first «Te toca» in full (what, where), the rest as short lines,
+ * the way to its project and the reminder that it is answered in Plania. When nothing does: the snapshot's headline
+ * and a calm line. Light never answers anything itself.
+ */
+export function TocaHero({
+  items,
+  count,
+  more,
+  headline,
+}: {
+  items: Waiting[];
+  count: number;
+  more: number;
+  headline: { primary: string; waiting: string } | null;
+}) {
+  const [first, ...rest] = items;
+  if (count === 0 || !first) {
     return (
-      <section className="lt-card lt-rise" style={i(3)} aria-labelledby="te-toca-h">
-        <h2 id="te-toca-h" className="cor-label">
-          Te toca · 0
-        </h2>
-        <p className="lt-quiet">
-          <CheckIcon size={16} />
-          Nada te espera. Plania sigue sola.
-        </p>
+      <section className="lt-glass lt-toca calm lt-rise" style={i(1)} aria-labelledby="toca-h">
+        <span className="cor-label">
+          Ahora
+          <TodayLabel />
+        </span>
+        <h1 id="toca-h" className="lt-toca-title">
+          {headline?.primary || "Todo en calma"}
+        </h1>
+        {count > 0 ? (
+          <p className="lt-toca-text cor-amber">
+            {count === 1 ? "1 cosa te espera" : `${count} cosas te esperan`} en Plania, sin detalle en la foto.
+          </p>
+        ) : (
+          <p className="lt-quiet lt-toca-text">
+            <CheckIcon size={16} />
+            Nada te espera. Plania sigue sola.
+          </p>
+        )}
       </section>
     );
   }
-  const [first, ...rest] = items;
+  const next = rest.find((w) => w.slug !== first.slug) ?? rest[0];
   return (
-    <section className="lt-card you lt-rise" style={i(3)} aria-labelledby="te-toca-h">
-      <h2 id="te-toca-h" className="cor-label amber">
-        Te toca · {count}
-      </h2>
-      {first && (
-        <>
-          <p className="lt-you-title">{first.title}</p>
-          <p className="cor-cap">
-            {TE_TOCA_VERBS[first.kind]} · {first.project} · {RAIL_LABELS[first.column]}
-          </p>
-        </>
-      )}
-      {rest.length > 0 && (
-        <div className="lt-you-more">
+    <section className="lt-glass lt-toca lt-rise" style={i(1)} aria-labelledby="toca-h">
+      <div className="lt-toca-head">
+        <span className="cor-label amber lt-toca-label">
+          <span aria-hidden className="cor-you" />
+          <span>
+            Te toca · 1 de {count}
+            <span className="lt-desk"> · {TE_TOCA_VERBS[first.kind]}</span>
+          </span>
+        </span>
+        <span className="cor-label lt-desk">
+          {first.project} · etapa {RAIL_LABELS[first.column]}
+        </span>
+      </div>
+      <h1 id="toca-h" className="lt-toca-title">
+        {first.title}
+      </h1>
+      <p className="lt-cap lt-phone">
+        {TE_TOCA_VERBS[first.kind]} · {first.project} · etapa {RAIL_LABELS[first.column]}
+      </p>
+      {headline?.primary && <p className="lt-toca-text lt-desk">{headline.primary}</p>}
+      {(rest.length > 0 || more > 0) && (
+        <ul className="lt-toca-rest lt-desk">
           {rest.map((w, n) => (
-            <Link key={n} href={`/p/${w.slug}#te-toca`} data-row>
-              <span aria-hidden className="cor-you flat" />
-              <span className="min-w-0 flex-1">
-                <b className="font-medium">{w.title}</b>
-                <span className="cor-cap block">
-                  {TE_TOCA_VERBS[w.kind]} · {w.project}
+            <li key={n}>
+              <Link href={`/p/${w.slug}#te-toca`} data-row>
+                <span aria-hidden className="cor-you flat" />
+                <span className="lt-mono lt-toca-verb">{TE_TOCA_VERBS[w.kind]}</span>
+                <span className="cor-body cor-ellipsis">
+                  «{w.title}» · {w.project}
                 </span>
-              </span>
-            </Link>
+              </Link>
+            </li>
           ))}
-        </div>
+          {more > 0 && (
+            <li className="lt-toca-more">
+              <span aria-hidden className="cor-dot" />
+              <span className="cor-body">y {more} más que Plania no detalla</span>
+            </li>
+          )}
+        </ul>
       )}
-      {more > 0 && <p className="cor-cap">y {more} más que Plania no detalla</p>}
-      <div className="lt-you-foot">
-        <span>Se responde en Plania.</span>
-        {first && (
-          <Link href={`/p/${first.slug}#te-toca`} data-row>
-            Ver en {first.project} →
+      <div className="lt-toca-foot">
+        <div className="lt-toca-go">
+          <Link href={`/p/${first.slug}#te-toca`} className="cor-btn primary" data-row>
+            Ver el proyecto <span aria-hidden>→</span>
+          </Link>
+          <span className="lt-cap">Se responde en Plania. Light solo avisa.</span>
+        </div>
+        {next && (
+          <Link href={`/p/${next.slug}#te-toca`} className="lt-toca-next lt-desk">
+            Siguiente · {next.project} →
           </Link>
         )}
       </div>
@@ -76,25 +120,45 @@ export function Inbox({ items, count, more }: { items: Waiting[]; count: number;
   );
 }
 
-/** Agents at work, each with its own clock. */
-export function Runs({ runs }: { runs: Run[] }) {
-  const live = runs.filter((r) => !r.paused);
+/** Marks under the hero when several things wait: the first one wide and amber. Decoration; the count is in the label. */
+export function Pager({ count }: { count: number }) {
+  const marks = pagerMarks(count);
+  if (marks === 0) return null;
   return (
-    <section className={`lt-card lt-rise${live.length ? " live" : ""}`} style={i(4)} aria-labelledby="en-marcha-h">
-      <h2 id="en-marcha-h" className={`cor-label${live.length ? " violet" : ""}`}>
-        En marcha · {live.length}
-      </h2>
+    <div className="lt-pager" aria-hidden>
+      {Array.from({ length: marks }, (_, n) => (
+        <span key={n} className={n === 0 ? "on" : undefined} />
+      ))}
+    </div>
+  );
+}
+
+/** Agents at work, each with its own clock. `compact` is the phone's: two rows, the rest as one line. */
+export function Runs({ runs, compact = false }: { runs: Run[]; compact?: boolean }) {
+  const live = runs.filter((r) => !r.paused);
+  const shown = compact ? live.slice(0, 2) : live;
+  const overflow = compact ? runsOverflow(live.slice(2)) : null;
+  return (
+    <section className={`lt-runs${compact ? " compact" : ""}`} aria-labelledby={compact ? "en-marcha-m" : "en-marcha-h"}>
+      <div className="lt-runs-head">
+        <h2 id={compact ? "en-marcha-m" : "en-marcha-h"} className={`cor-label${live.length ? " acc" : ""}`}>
+          En marcha · {live.length}
+        </h2>
+        {overflow && <span className="lt-cap">{overflow}</span>}
+      </div>
       {live.length === 0 ? (
-        <p className="cor-text">Ningún agente trabajando ahora.</p>
+        <p className="lt-cap">Ningún agente trabajando ahora.</p>
       ) : (
-        live.map((r) => (
-          <Link key={`${r.slug}-${r.task_key}-${r.agent}`} href={`/p/${r.slug}`} className="lt-run" data-row>
+        shown.map((r) => (
+          <Link key={`${r.slug}-${r.task_key}-${r.agent}`} href={`/p/${r.slug}`} className="lt-run" data-row={compact ? undefined : true}>
             <span aria-hidden className="cor-agent" />
             <span className="lt-run-text">
-              <b className="font-medium">{r.agent}</b> <span className="cor-key">{r.task_key}</span>
-              <span className="cor-cap block cor-ellipsis">
-                {r.about ?? r.project} · desde las <LocalTime iso={r.since} />
-              </span>
+              <b className="font-semibold">{r.agent}</b> <span className="cor-key">{r.task_key}</span>
+              {!compact && (
+                <span className="lt-cap block cor-ellipsis">
+                  {r.about ?? r.project} · desde las <LocalTime iso={r.since} />
+                </span>
+              )}
             </span>
             <Elapsed since={r.since} label={`Tiempo de ${r.agent} en ${r.task_key}`} className="lt-clock" />
           </Link>
@@ -105,18 +169,18 @@ export function Runs({ runs }: { runs: Run[] }) {
 }
 
 /** What has not moved in a while. Quiet on purpose: it is a hint to look in Plania, not an alarm. */
-export function StuckCard({ stuck }: { stuck: (Stuck & { slug: string; project: string })[] }) {
+export function StuckList({ stuck }: { stuck: (Stuck & { slug: string; project: string })[] }) {
   if (stuck.length === 0) return null;
   return (
-    <section className="lt-card" aria-labelledby="quieto-h">
-      <h2 id="quieto-h" className="cor-label lt-bad">
+    <section className="lt-stuck" aria-labelledby="quieto-h">
+      <h2 id="quieto-h" className="cor-label bad">
         Sin moverse · {stuck.length}
       </h2>
-      <ul className="lt-lines">
+      <ul>
         {stuck.map((s, n) => (
           <li key={n}>
-            <Link href={`/p/${s.slug}`} className="hover:underline" data-row>
-              <b className="font-medium text-[var(--cor-text)]">{s.project}</b> {s.line}
+            <Link href={`/p/${s.slug}`} data-row>
+              <b>{s.project}</b> <span className="cor-body">{s.line}</span>
             </Link>
           </li>
         ))}
@@ -125,40 +189,29 @@ export function StuckCard({ stuck }: { stuck: (Stuck & { slug: string; project: 
   );
 }
 
-/** Ideas by stage across projects, as five bars. */
-export function Funnel({ projects }: { projects: ProjectLike[] }) {
+/** Ideas by stage across projects, as five numerals, and how many came from Light. */
+export function IdeasOnTheWay({ projects }: { projects: ProjectLike[] }) {
   const funnel = funnelOf(projects);
-  const max = Math.max(1, ...funnel.stages.map((s) => s.count));
-  const top = Math.max(...funnel.stages.map((s) => s.count));
-  const summary = `${funnel.total} ${funnel.total === 1 ? "abierta" : "abiertas"}${funnel.fromLight ? ` · ${funnel.fromLight} desde Light` : ""}`;
   return (
-    <section className="lt-card" aria-labelledby="funnel-h">
-      <div className="lt-card-head">
+    <section className="lt-funnel" aria-labelledby="funnel-h">
+      <div className="lt-funnel-head">
         <h2 id="funnel-h" className="cor-label">
           Ideas en camino
         </h2>
-        <span className="cor-cap">{summary}</span>
+        {funnel.fromLight > 0 ? (
+          <span className="lt-cap lt-good">{funnel.fromLight} desde Light</span>
+        ) : (
+          <span className="lt-cap">{funnel.total === 1 ? "1 abierta" : `${funnel.total} abiertas`}</span>
+        )}
       </div>
-      <div
-        className="lt-bars"
-        role="img"
-        aria-label={`Ideas por etapa: ${funnel.stages.map((s) => `${IDEA_STAGE_LABELS[s.stage]} ${s.count}`).join(", ")}.`}
-      >
-        {funnel.stages.map((s, n) => (
-          <span
-            key={s.stage}
-            className={s.count > 0 ? (s.count === top ? "on top" : "on") : undefined}
-            style={{ height: s.count > 0 ? `${Math.max(14, (s.count / max) * 100)}%` : "6%", "--i": n } as CSSProperties}
-          />
-        ))}
-      </div>
-      <div className="lt-bars-labels" aria-hidden>
+      <dl className="lt-funnel-grid">
         {funnel.stages.map((s) => (
-          <span key={s.stage}>
-            {IDEA_STAGE_LABELS[s.stage].slice(0, 7)} {s.count}
-          </span>
+          <div key={s.stage}>
+            <dt title={IDEA_STAGE_LABELS[s.stage]}>{IDEA_STAGE_SHORT[s.stage]}</dt>
+            <dd>{nf.format(s.count)}</dd>
+          </div>
         ))}
-      </div>
+      </dl>
     </section>
   );
 }

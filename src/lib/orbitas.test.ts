@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ProjectData } from "@/contract/light-contract";
-import { orbitasOf, RING_CAP } from "./orbitas";
+import { MAP_SIZE, orbitMapOf, PHASE_RADIUS, runFor, tocaFor } from "./orbitas";
 
-const NOW = Date.parse("2026-12-15T12:00:00Z");
 const col = { count: 0, in_progress: false };
 const rail: ProjectData["rail"] = {
   columns: { idea: col, research: col, design: col, plan: col, list: col, build: col, review: col },
@@ -27,83 +26,63 @@ const data = (over: Partial<ProjectData> = {}): ProjectData => ({
   ...over,
 });
 
-describe("orbitasOf", () => {
-  it("puts active work on Ahora and planned work on Siguiente, with its phase as the edge", () => {
-    const o = orbitasOf(data({ initiatives: [initiative("FIL-I1", "Login", "Active"), initiative("FIL-I2", "Pagos", "Planning")] }), { now: NOW, paused: false });
-    const login = o.byId.get("FIL-I1")!;
-    const pagos = o.byId.get("FIL-I2")!;
-    expect([login.ring, login.estado, login.done, login.total]).toEqual(["now", "queued", 1, 4]);
-    expect([pagos.ring, pagos.done]).toEqual(["next", 0]);
+describe("orbitMapOf", () => {
+  const sample = data({
+    initiatives: [
+      initiative("PL-42", "Panel de órbitas", "planning"),
+      initiative("PL-40", "Exportar a CSV", "active", { pr: { number: 88, url: "https://github.com/x/y/pull/88", state: "open" } }),
+      initiative("PL-38", "Sesiones en Salud", "in_review"),
+      initiative("PL-37", "Modo día", "shipping"),
+    ],
+    running: [{ agent: "Ada", role: "Constructora", task_key: "PL-40-2", since: "2026-12-15T11:00:00Z" }],
+    te_toca: { count: 1, items: [{ title: "Aprobar el plan del panel de órbitas", kind: "plan", column: "plan" }] },
   });
 
-  it("an agent on a step of an initiative makes it move, with a tail when it moved today", () => {
-    const o = orbitasOf(
-      data({
-        initiatives: [initiative("FIL-I1", "Login", "Active")],
-        running: [{ agent: "dev", role: "Dev", task_key: "FIL-I1-2", since: "2026-12-15T11:45:00Z" }],
-      }),
-      { now: NOW, paused: false },
-    );
-    const p = o.byId.get("FIL-I1")!;
-    expect(p.estado).toBe("moving");
-    expect(p.trail).toBe(60);
-    expect(o.core).toBe(1);
+  it("puts each initiative on the ring of its phase, marked by what happens to it", () => {
+    const m = orbitMapOf(sample, { paused: false });
+    const by = (k: string) => m.bodies.find((b) => b.key === k)!;
+    expect(by("PL-42")).toMatchObject({ phase: 0, mark: "owner" });
+    expect(by("PL-40")).toMatchObject({ phase: 2, mark: "agent" });
+    expect(by("PL-38")).toMatchObject({ phase: 2, mark: "still" });
+    expect(by("PL-37")).toMatchObject({ phase: 3, mark: "still" });
+    for (const b of m.bodies) expect(Math.hypot(b.x - MAP_SIZE / 2, b.y - MAP_SIZE / 2)).toBeCloseTo(PHASE_RADIUS[b.phase], 0);
+    expect(m.names.map((n) => n.phase)).toEqual([0, 1, 2, 3]);
   });
 
-  it("what waits on the owner turns its own thing amber, else stands in its column's ring", () => {
-    const o = orbitasOf(
-      data({
-        initiatives: [initiative("FIL-I1", "Login", "Active")],
-        te_toca: {
-          count: 2,
-          items: [
-            { kind: "delivery", title: "login", column: "review" },
-            { kind: "question", title: "¿Qué color?", column: "design" },
-          ],
-        },
-      }),
-      { now: NOW, paused: false },
-    );
-    expect(o.byId.get("FIL-I1")!.estado).toBe("owner");
-    const loose = [...o.byId.values()].find((p) => p.kind === "toca")!;
-    expect([loose.ring, loose.estado, loose.title]).toEqual(["idea", "owner", "¿Qué color?"]);
-    expect(o.counts.owner).toBe(2);
+  it("paused: nobody works, so no agent marks", () => {
+    expect(orbitMapOf(sample, { paused: true }).bodies.some((b) => b.mark === "agent")).toBe(false);
   });
 
-  it("a run on a ticket the snapshot does not list still shows as moving work", () => {
-    const o = orbitasOf(data({ running: [{ agent: "dev", role: "Dev", task_key: "FIL-57", since: "2026-12-15T11:00:00Z" }] }), { now: NOW, paused: false });
-    expect(o.puntos.map((p) => [p.title, p.ring, p.estado])).toEqual([["FIL-57", "now", "moving"]]);
+  it("an initiative on hold is marked as stopped", () => {
+    const m = orbitMapOf(data({ initiatives: [initiative("A-1", "Uno", "on hold")] }), { paused: false });
+    expect(m.bodies[0]).toMatchObject({ phase: 0, mark: "hold" });
   });
 
-  it("ideas sit on the outer ring by stage; ready ones wait on Siguiente; one left from Light is new", () => {
-    const idea = (key: string, stage: ProjectData["ideas"][number]["stage"], from_light = false) => ({ key, title: key, stage, from_light, updated_at: "2026-12-01T00:00:00Z" });
-    const o = orbitasOf(data({ ideas: [idea("FIL-IDEA1", "research"), idea("FIL-IDEA2", "ready"), idea("FIL-IDEA3", "idea", true)] }), { now: NOW, paused: false });
-    expect(o.byId.get("FIL-IDEA1")!.ring).toBe("idea");
-    expect(o.byId.get("FIL-IDEA2")!.ring).toBe("next");
-    expect(o.byId.get("FIL-IDEA3")!.estado).toBe("new");
+  it("keeps bodies apart, off the ring names, and their keys clear of everything", () => {
+    const many = data({ initiatives: Array.from({ length: 9 }, (_, n) => initiative(`B-${n}`, `Cosa ${n}`, n % 2 ? "active" : "planning")) });
+    const m = orbitMapOf(many, { paused: false });
+    for (const ring of [0, 1]) {
+      const on = m.bodies.filter((b) => b.phase === ring).sort((a, b) => a.angle - b.angle);
+      for (let n = 1; n < on.length; n++) expect(Math.hypot(on[n]!.x - on[n - 1]!.x, on[n]!.y - on[n - 1]!.y)).toBeGreaterThan(30);
+      for (const b of on) expect(b.angle > 20 && b.angle < 340).toBe(true);
+    }
+    expect(m.bodies.filter((b) => b.label).length).toBeGreaterThan(5);
   });
 
-  it("a crowded ring folds the rest into one «+N» glyph, amber when something inside waits", () => {
-    const ideas = Array.from({ length: RING_CAP + 3 }, (_, i) => ({ key: `FIL-IDEA${i + 1}`, title: `Idea ${i + 1}`, stage: "idea" as const, from_light: false, updated_at: "2026-12-01T00:00:00Z" }));
-    const o = orbitasOf(data({ ideas }), { now: NOW, paused: false });
-    const ring = o.puntos.filter((p) => p.ring === "idea");
-    expect(ring).toHaveLength(RING_CAP);
-    expect(ring.find((p) => p.folded)!.folded).toHaveLength(4);
+  it("a crowded ring folds the rest into one «+N», keeping what waits on the owner", () => {
+    const crowded = data({
+      initiatives: Array.from({ length: 8 }, (_, n) => initiative(`C-${n}`, `Publica ${n}`, "shipping")),
+      te_toca: { count: 1, items: [{ title: "Revisar publica 7", kind: "plan", column: "review" }] },
+    });
+    const m = orbitMapOf(crowded, { paused: false });
+    const more = m.bodies.find((b) => b.mark === "more")!;
+    expect(more.folded + m.bodies.filter((b) => b.mark !== "more").length).toBe(8);
+    expect(m.bodies.some((b) => b.key === "C-7" && b.mark === "owner")).toBe(true);
   });
 
-  it("paused: nothing moves and no tails", () => {
-    const o = orbitasOf(
-      data({ initiatives: [initiative("FIL-I1", "Login", "Active")], running: [{ agent: "dev", role: "", task_key: "FIL-I1", since: "2026-12-15T11:45:00Z" }] }),
-      { now: NOW, paused: true },
-    );
-    expect(o.core).toBe(0);
-    expect(o.byId.get("FIL-I1")!.trail).toBe(0);
-  });
-
-  it("keeps every glyph of a ring apart", () => {
-    const initiatives = Array.from({ length: 5 }, (_, i) => initiative(`FIL-I${i + 1}`, `I${i + 1}`, "Active"));
-    const o = orbitasOf(data({ initiatives }), { now: NOW, paused: false });
-    const angles = o.puntos.map((p) => p.angle).sort((a, b) => a - b);
-    for (let i = 1; i < angles.length; i++) expect(angles[i]! - angles[i - 1]!).toBeGreaterThan(20);
+  it("matches what waits by its title and an agent by the initiative's key or its steps", () => {
+    expect(tocaFor(sample.te_toca.items, "panel de ÓRBITAS")).toBeDefined();
+    expect(runFor(sample.running, "PL-40")?.agent).toBe("Ada");
+    expect(runFor(sample.running, "PL-4")).toBeUndefined();
   });
 });

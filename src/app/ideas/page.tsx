@@ -3,13 +3,13 @@ import { Suspense, ViewTransition } from "react";
 import { NoAccess } from "@/components/auth/no-access";
 import { ActivityFeed } from "@/components/screen/activity-feed";
 import { IdeaBar } from "@/components/screen/idea-bar";
+import { IdeaFigures } from "@/components/screen/idea-figures";
 import { ideaProjects, ideaViews } from "@/components/screen/idea-views";
-import { LocalTime } from "@/components/screen/local-time";
 import { MyIdeas } from "@/components/screen/my-ideas";
 import { UpdateNotice } from "@/components/screen/notices";
-import { Sect } from "@/components/screen/project";
 import { Shell, waitingOf } from "@/components/screen/shell";
 import { ListSkeleton } from "@/components/screen/skeletons";
+import { funnelOf } from "@/lib/insight";
 import { readFeed, readHome, readIdeaQuota, readIdeas, readPulse } from "@/server/screen-data";
 import { requireViewer } from "@/server/viewer";
 
@@ -18,7 +18,10 @@ export const metadata: Metadata = { title: "Ideas · Plania Light" };
 /** The latest events across projects; each project's page keeps its own feed. */
 const FEED_LIMIT = 60;
 
-/** «Ideas»: the composer first, then what was left from Light and what Plania did with it, beside the activity. */
+/**
+ * «Ideas», three columns (stacked on a phone, the composer first): today's quota and the ideas on their way, unboxed;
+ * the composer as the hero card and «Mis ideas» under it; the recent activity beside them.
+ */
 export default function IdeasPage() {
   return (
     <Suspense
@@ -39,61 +42,60 @@ async function IdeasContent() {
 
   const [{ state, projects }, ideas, feed, pulse, quota] = await Promise.all([readHome(), readIdeas(null), readFeed(null, FEED_LIMIT), readPulse(), readIdeaQuota()]);
   const synced = !!state?.lastSyncAt;
-  const level = quota.used >= quota.limit ? " bad" : quota.used >= quota.limit - 3 ? " warn" : "";
+  const views = ideaViews(ideas);
 
   return (
     <Shell active="ideas" wide pulse={pulse} waiting={waitingOf(projects)}>
       <UpdateNotice state={state} />
       <ViewTransition enter="lt-in" default="none">
-        <section className="lt-ideas-top" aria-label="Dejar idea">
-          <div>
-            <h1 className="cor-h2">
-              Deja una idea. <span className="cor-muted">Plania la recoge sola.</span>
-            </h1>
+        <div className="lt-ideas">
+          <aside className="lt-ideas-side" aria-label="Tus ideas en cifras">
+            <IdeaFigures
+              quota={{ used: quota.used, limit: quota.limit, resetAt: quota.resetAt?.toISOString() ?? null }}
+              ideas={views}
+              funnel={funnelOf(projects)}
+            />
+          </aside>
+
+          <main className="lt-ideas-main">
             {projects.length > 0 ? (
               <IdeaBar projects={projects.map((p) => ({ slug: p.slug, title: p.title }))} quota={quota} hero />
             ) : (
-              <p className="cor-text">Cuando Plania envíe su primera foto podrás dejar ideas para sus proyectos.</p>
+              <section className="lt-glass lt-composer hero" aria-labelledby="nueva-h">
+                <div className="lt-composer-head">
+                  <span className="cor-label">Dejar idea</span>
+                </div>
+                <h1 id="nueva-h" className="cor-h1 lt-composer-title">
+                  Deja una idea. <span className="cor-muted">Plania la recoge sola.</span>
+                </h1>
+                <p className="cor-text">Cuando Plania envíe su primera foto podrás dejar ideas para sus proyectos.</p>
+              </section>
             )}
-            <div className="lt-quota">
-              <span className="cor-cap">
-                {quota.used} de {quota.limit} hoy
-              </span>
-              <span className={`lt-meter${level}`} role="meter" aria-label="Ideas de hoy" aria-valuemin={0} aria-valuemax={quota.limit} aria-valuenow={quota.used}>
-                <span style={{ transform: `scaleX(${Math.min(1, quota.used / quota.limit)})` }} />
-              </span>
-              <span className="cor-cap">
-                {quota.resetAt ? (
-                  <>
-                    la cuenta se reinicia a las <LocalTime iso={quota.resetAt.toISOString()} /> ·{" "}
-                  </>
-                ) : null}
-                Plania las recoge en su próxima sincronización
-              </span>
+            <section className="lt-glass lt-mine" aria-label="Mis ideas">
+              <MyIdeas ideas={views} projects={ideaProjects(projects)} filters heading="Mis ideas" />
+            </section>
+          </main>
+
+          <aside className="lt-ideas-side lt-ideas-feed" aria-labelledby="act-h">
+            <div className="lt-ideas-feed-head">
+              <h2 id="act-h" className="cor-label">
+                Actividad reciente
+              </h2>
+              <span className="lt-cap">{FEED_LIMIT} últimas</span>
             </div>
-          </div>
-        </section>
-        <main className="lt-main pt-8">
-          <div className="lt-col">
-            <Sect title="Mis ideas" count={ideas.length}>
-              <MyIdeas ideas={ideaViews(ideas)} projects={ideaProjects(projects)} filters />
-            </Sect>
-          </div>
-          <aside className="lt-aside" aria-label="Actividad reciente">
-            <Sect title="Actividad reciente">
-              {synced ? (
-                <ActivityFeed
-                  rows={feed.map((a) => ({ id: a.id, slug: a.projectSlug, at: a.at.toISOString(), kind: a.kind, line: a.line }))}
-                  titles={Object.fromEntries(projects.map((p) => [p.slug, p.title]))}
-                  filters
-                  byDay
-                />
-              ) : (
-                <p className="cor-text">Aún no hay foto de Plania.</p>
-              )}
-            </Sect>
+            {synced ? (
+              <ActivityFeed
+                rows={feed.map((a) => ({ id: a.id, slug: a.projectSlug, at: a.at.toISOString(), kind: a.kind, line: a.line }))}
+                titles={Object.fromEntries(projects.map((p) => [p.slug, p.title]))}
+                filters
+                byDay
+                boxToday
+              />
+            ) : (
+              <p className="lt-cap">Aún no hay foto de Plania.</p>
+            )}
           </aside>
-        </main>
+        </div>
       </ViewTransition>
     </Shell>
   );

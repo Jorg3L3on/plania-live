@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { promptInstall, useInstallPrompt } from "@/components/screen/app-runtime";
 import { useHydrated } from "@/components/screen/seen";
 
@@ -8,19 +8,12 @@ import { useHydrated } from "@/components/screen/seen";
 // beyond the push subscription the owner asks for (on the server) and the «Discreta / Con detalle» choice (in this
 // browser only).
 
-/** Plania's monogram as on the app icon: the P is a path, so it looks the same without Geist. */
+/** Plania's monogram as on the app icon, in the accent: the P is a path, so it looks the same in any font. */
 export function PlaniaMark({ size = 24 }: { size?: number }) {
-  const id = useId();
   return (
-    <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden>
-      <defs>
-        <linearGradient id={id} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100" y2="100">
-          <stop offset="0" stopColor="#a58bff" />
-          <stop offset="1" stopColor="#7c5cff" />
-        </linearGradient>
-      </defs>
-      <rect x="8" y="8" width="84" height="84" rx="24" fill="none" stroke={`url(#${id})`} strokeWidth="9" />
-      <path fillRule="evenodd" fill={`url(#${id})`} d={P_PATH} />
+    <svg viewBox="0 0 100 100" width={size} height={size} aria-hidden className="sa-mark">
+      <rect x="8" y="8" width="84" height="84" rx="24" fill="none" stroke="currentColor" strokeWidth="9" />
+      <path fillRule="evenodd" fill="currentColor" d={P_PATH} />
     </svg>
   );
 }
@@ -46,7 +39,8 @@ function isIos(): boolean {
   return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
 }
 
-/** «Lleva Light en el teléfono»: the browser's own install dialog, or on iOS the Share-sheet hint. */
+/** «Lleva Light en el teléfono»: the browser's own install dialog, or on iOS the Share-sheet hint. Once Light runs
+ * installed, the row says so. */
 export function InstallCard() {
   const hydrated = useHydrated();
   const standalone = useSyncExternalStore(never, isStandalone, () => false);
@@ -54,52 +48,58 @@ export function InstallCard() {
   const { event, installed } = useInstallPrompt();
   const [said, setSaid] = useState<string | null>(null);
 
-  if (!hydrated || standalone) return null;
-  if (installed) {
+  if (!hydrated) return null;
+  if (standalone || installed) {
     return (
-      <p className="cor-text text-[13px]" role="status">
-        Instalada. Ábrela desde el icono de Light.
-      </p>
+      <div className="flex flex-col gap-1.5">
+        <div className="sa-row">
+          <span className="sa-row-text">Instalada en este dispositivo</span>
+          <span className="sa-row-state lt-good">Sí</span>
+        </div>
+        {installed && !standalone && (
+          <p className="lt-cap" role="status">
+            Instalada. Ábrela desde el icono de Light.
+          </p>
+        )}
+      </div>
     );
   }
   if (!event && !ios) return null;
 
   return (
-    <div className="sa-install">
-      <span aria-hidden className="sa-install-icon">
-        <PlaniaMark size={28} />
-      </span>
-      <div className="flex min-w-0 flex-col gap-3">
-        <p>
-          <b className="font-semibold">Lleva Light en el teléfono</b>
-          <br />
-          <span className="cor-body text-[13px]">Se abre como una app y el icono te avisa cuando algo te espera.</span>
-        </p>
-        {event ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              className="cor-btn primary"
-              onClick={async () => {
-                const outcome = await promptInstall();
-                setSaid(outcome === "dismissed" ? "Sin instalar. Puedes volver a intentarlo más tarde." : null);
-              }}
-            >
-              Instalar
-            </button>
-            {said && (
-              <span className="cor-cap" role="status">
-                {said}
-              </span>
-            )}
-          </div>
-        ) : (
-          <p className="cor-body text-[13px]">
-            En Safari: <b className="font-medium text-[var(--cor-text)]">Compartir</b> <span aria-hidden>→</span>
-            <span className="lt-sr">y luego</span> <b className="font-medium text-[var(--cor-text)]">Añadir a pantalla de inicio</b>.
-          </p>
+    <div className="flex flex-col gap-2">
+      <div className="sa-row">
+        <span aria-hidden className="sa-install-icon">
+          <PlaniaMark size={22} />
+        </span>
+        <span className="sa-row-text">
+          Lleva Light en el teléfono
+          <span className="sa-sub">Se abre como una app y el icono te avisa cuando algo te espera.</span>
+        </span>
+        {event && (
+          <button
+            type="button"
+            className="lt-ctl"
+            onClick={async () => {
+              const outcome = await promptInstall();
+              setSaid(outcome === "dismissed" ? "Sin instalar. Puedes volver a intentarlo más tarde." : null);
+            }}
+          >
+            Instalar
+          </button>
         )}
       </div>
+      {event && said && (
+        <span className="lt-cap" role="status">
+          {said}
+        </span>
+      )}
+      {!event && (
+        <p className="lt-cap">
+          En Safari: <b className="sa-strong">Compartir</b> <span aria-hidden>→</span>
+          <span className="lt-sr">y luego</span> <b className="sa-strong">Añadir a pantalla de inicio</b>.
+        </p>
+      )}
     </div>
   );
 }
@@ -188,6 +188,8 @@ export function PushOptIn() {
   const [state, setState] = useState<PushState>({ kind: "loading" });
   const [discreet, setDiscreet] = useState(true);
   const [busy, setBusy] = useState(false);
+  // What the switch is doing while it waits: «Activando…» or «Desactivando…».
+  const [doing, setDoing] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -220,6 +222,7 @@ export function PushOptIn() {
 
   async function enable(publicKey: string) {
     setBusy(true);
+    setDoing("Activando…");
     setError(null);
     try {
       // Asked only here, on the owner's click.
@@ -244,11 +247,13 @@ export function PushOptIn() {
       setState({ kind: "on", publicKey, endpoint: sub.endpoint });
     } finally {
       setBusy(false);
+      setDoing(null);
     }
   }
 
   async function disable(publicKey: string, endpoint: string) {
     setBusy(true);
+    setDoing("Desactivando…");
     setError(null);
     try {
       const reg = await navigator.serviceWorker.getRegistration("/");
@@ -264,6 +269,7 @@ export function PushOptIn() {
       setState({ kind: "off", publicKey });
     } finally {
       setBusy(false);
+      setDoing(null);
     }
   }
 
@@ -299,64 +305,71 @@ export function PushOptIn() {
     on: { text: "Activados", tone: "cor-state ok" },
   };
 
+  const switchable = state.kind === "off" || state.kind === "on";
+  const on = state.kind === "on";
+
   return (
     <section className="flex flex-col gap-3" aria-labelledby="avisos-h">
-      <div className="lt-card-head">
-        <h3 id="avisos-h" className="cor-label">
-          Avisos en este dispositivo
-        </h3>
-        <span className={status[state.kind].tone} role="status">
-          {status[state.kind].text}
-        </span>
+      <div className="sa-row">
+        <div className="sa-row-text">
+          <h3 id="avisos-h" className="sa-row-title">
+            Avisos en este dispositivo
+          </h3>
+          <span className="sa-sub">Un aviso cuando algo empieza a esperarte, nunca por actividad rutinaria.</span>
+          <span className={`${status[state.kind].tone} sa-row-status`} role="status">
+            {doing ?? status[state.kind].text}
+          </span>
+        </div>
+        {switchable && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={on}
+            aria-labelledby="avisos-h"
+            className="sa-switch"
+            disabled={busy}
+            onClick={() => (state.kind === "off" ? enable(state.publicKey) : disable(state.publicKey, state.endpoint))}
+          >
+            <span aria-hidden className="sa-switch-knob" />
+          </button>
+        )}
       </div>
 
       {state.kind === "unsupported" && (
-        <p className="cor-text text-[13px]">
+        <p className="lt-cap">
           {state.ios
             ? "En iPhone y iPad los avisos llegan solo con Light instalada en la pantalla de inicio. Instálala y ábrela desde el icono."
             : "Este navegador no admite avisos web."}
         </p>
       )}
       {state.kind === "unconfigured" && (
-        <p className="cor-text text-[13px]">
+        <p className="lt-cap">
           Los avisos no están configurados en este despliegue (faltan las claves <span className="lt-code">VAPID_*</span>).
         </p>
       )}
       {state.kind === "blocked" && (
-        <p className="cor-text text-[13px]">
+        <p className="lt-cap">
           Has bloqueado los avisos para Light en este navegador. Para activarlos, permítelos en los ajustes del sitio y vuelve aquí.
         </p>
       )}
 
-      {(state.kind === "off" || state.kind === "on") && (
+      {switchable && (
         <>
-          <p className="cor-text text-[13px]">Un aviso cuando algo empieza a esperarte, nunca por actividad rutinaria.</p>
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Qué dice el aviso">
-            <button type="button" className="lt-filter sa-choice" aria-pressed={discreet} disabled={busy} onClick={() => choose(true)}>
+          <div className="lt-seg sa-seg" role="group" aria-label="Qué dice el aviso">
+            <button type="button" className="cor-tab" aria-pressed={discreet} disabled={busy} onClick={() => choose(true)}>
               Discreta
             </button>
-            <button type="button" className="lt-filter sa-choice" aria-pressed={!discreet} disabled={busy} onClick={() => choose(false)}>
+            <button type="button" className="cor-tab" aria-pressed={!discreet} disabled={busy} onClick={() => choose(false)}>
               Con detalle
             </button>
           </div>
           <NotificationPreview discreet={discreet} />
           <p className="cor-cap">La notificación nunca lleva más que el título de lo que espera.</p>
-          <div className="flex flex-wrap items-center gap-2">
-            {state.kind === "off" ? (
-              <button type="button" className="cor-btn primary" disabled={busy} onClick={() => enable(state.publicKey)}>
-                {busy ? "Activando…" : "Activar avisos"}
-              </button>
-            ) : (
-              <button type="button" className="cor-btn secondary" disabled={busy} onClick={() => disable(state.publicKey, state.endpoint)}>
-                {busy ? "Desactivando…" : "Desactivar"}
-              </button>
-            )}
-          </div>
         </>
       )}
 
       {error && (
-        <p role="alert" className="lt-bad text-[13px]">
+        <p role="alert" className="lt-bad sa-error">
           {ERROR_TEXT[error] ?? "No se pudo guardar."} <span className="cor-cap">({error})</span>
         </p>
       )}
@@ -376,20 +389,18 @@ function NotificationPreview({ discreet }: { discreet: boolean }) {
     ? `Vista previa, aviso discreto: ${p.title}. ${p.body}`
     : `Vista previa, aviso con detalle (ejemplo): ${p.title}. ${p.body}`;
   return (
-    <div className="sa-notif-stage">
-      <div role="img" aria-label={label} className="sa-notif" key={discreet ? "d" : "f"}>
-        <span aria-hidden className="sa-notif-icon">
-          <PlaniaMark size={22} />
+    <div role="img" aria-label={label} className="sa-notif" key={discreet ? "d" : "f"}>
+      <span aria-hidden className="sa-notif-icon">
+        <PlaniaMark size={18} />
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex justify-between gap-2.5">
+          <span className="cor-cap">Plania Light</span>
+          <span className="cor-cap">ahora</span>
         </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex justify-between gap-2.5">
-            <span className="cor-cap">Plania Light</span>
-            <span className="cor-cap">ahora</span>
-          </span>
-          <b className="font-semibold">{p.title}</b>
-          <span className="cor-body text-[13px]">{p.body}</span>
-        </span>
-      </div>
+        <b className="font-semibold">{p.title}</b>
+        <span className="lt-cap">{p.body}</span>
+      </span>
     </div>
   );
 }

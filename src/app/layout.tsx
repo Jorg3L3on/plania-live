@@ -1,17 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter, JetBrains_Mono } from "next/font/google";
+import { headers } from "next/headers";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AppRuntime } from "@/components/screen/app-runtime";
+import { THEME_COLOR, THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Inter for text, JetBrains Mono for labels, keys and clocks. Self-hosted by next/font, so `font-src 'self'` holds.
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const jetbrains = JetBrains_Mono({
+  variable: "--font-jetbrains",
   subsets: ["latin"],
 });
 
@@ -26,7 +29,15 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
 };
 
-export const viewport: Viewport = { themeColor: "#050507", colorScheme: "dark", viewportFit: "cover" };
+// One theme colour per scheme; an explicit choice in the header overrides both (src/lib/theme.ts).
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.night },
+    { media: "(prefers-color-scheme: light)", color: THEME_COLOR.day },
+  ],
+  colorScheme: "dark light",
+  viewportFit: "cover",
+};
 
 /**
  * Every page is rendered per request, none prerendered: the content-security policy (`src/proxy.ts`) only lets
@@ -38,8 +49,13 @@ export const instant = false;
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   await connection();
+  // The theme script runs before the first paint, so it needs the request's nonce like every other script.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
-    <html lang="es" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+    <html lang="es" className={`${inter.variable} ${jetbrains.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col font-sans">
         {children}
         {/* Reads the path (for the vitals it reports), which only exists at request time. */}

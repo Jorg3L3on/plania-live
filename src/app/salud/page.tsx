@@ -3,13 +3,13 @@ import { Suspense } from "react";
 import { NoAccess } from "@/components/auth/no-access";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { InstallCard, PushOptIn } from "@/components/salud/app";
-import { AUDIT_NOTE, AuditList, BeatCard, Gauges, UsageFacts, VitalTiles } from "@/components/salud/health";
+import { AUDIT_NOTE, AuditList, BeatGauge, BeatStrip, Gauges, UsageFacts, VitalFigures } from "@/components/salud/health";
 import { ClientsPanel, PasskeyPanel, SessionsPanel, TwoFactorPanel } from "@/components/salud/security";
 import { Shell, waitingOf } from "@/components/screen/shell";
 import { ListSkeleton } from "@/components/screen/skeletons";
 import { SCHEMA_VERSION } from "@/contract/light-contract";
 import { getDb } from "@/db";
-import { byTightest, pctLabel, summarizeBeats, usedPct } from "@/lib/health-view";
+import { byTightest, HEADROOM_WARN_PCT, headroomLine, summarizeBeats, usedPct } from "@/lib/health-view";
 import { BEAT_BUCKET_MS } from "@/server/apply-snapshot";
 import { getAudit } from "@/server/audit";
 import { getBeats, getVitals } from "@/server/health";
@@ -21,7 +21,6 @@ import { requireViewer } from "@/server/viewer";
 export const metadata: Metadata = { title: "Salud · Plania Light" };
 
 const AUDIT_SHOWN = 30;
-const WARN_PCT = 80;
 
 /** Owner-only: how Light itself is doing. Its only writes are the owner's own security and push choices. */
 export default function SaludPage() {
@@ -58,93 +57,83 @@ async function SaludContent() {
   const rejectedLast = synced && !usage.lastOk;
   const contract = state?.schemaVersion ?? null;
   const contractOff = contract != null && contract !== SCHEMA_VERSION;
-  const watch = [tightPct >= WARN_PCT, contractOff, beat.rejected > 0].filter(Boolean).length;
+  const watch = [tightPct >= HEADROOM_WARN_PCT, contractOff, beat.rejected > 0].filter(Boolean).length;
   const panels = security ? securityPanelsProps(security) : null;
+  const lede = headroomLine(gauges, FREE_TIERS.neon.suspendAfterMin);
 
   return (
     <Shell active="salud" pulse={pulse} waiting={waitingOf(projects)} wide>
-      <section className="lt-hero" aria-label="Estado de Light">
-        <div className="lt-hero-main">
-          <span className="cor-label">Salud</span>
-          <h1 className="cor-h1 lt-rise">
-            {rejectedLast ? <span className="lt-bad">El último sync no se guardó.</span> : synced ? "Todo al día." : "Esperando a Plania."}
-            {watch > 0 && (
-              <>
-                {" "}
-                <span className="cor-amber">{watch === 1 ? "Una cosa que vigilar." : `${watch} cosas que vigilar.`}</span>
-              </>
-            )}
-          </h1>
-        </div>
-        <ul className="lt-chips" aria-label="Resumen">
-          <li className={rejectedLast ? "lt-pill bad" : synced ? "lt-pill sa-ok" : "lt-pill"}>
-            {rejectedLast ? "Sync rechazado" : synced ? "Sync correcto" : "Sin sync"}
-          </li>
-          {contract != null && (
-            <li className={contractOff ? "lt-pill sa-warn" : "lt-pill sa-ok"}>
-              Contrato v{contract}
-              {contractOff && ` · Light espera v${SCHEMA_VERSION}`}
-            </li>
-          )}
-          {state?.planiaVersion && <li className="lt-pill">Plania {state.planiaVersion}</li>}
-          {panels && panels.passkey.passkeys.length > 0 && <li className="lt-pill sa-ok">Passkey activa</li>}
-        </ul>
-      </section>
-
-      <main className="lt-main">
-        <div className="lt-col">
-          <BeatCard summary={beat} bucketMin={bucketMin} lastSyncAt={usage.lastSyncAt} lastOk={usage.lastOk} syncCount={usage.syncCount} />
-
-          <section className="flex flex-col gap-3" aria-labelledby="capas-h">
-            <div className="lt-card-head px-0.5">
-              <h2 id="capas-h" className="cor-label">
-                Capas gratuitas
-              </h2>
-              <span className="cor-cap">proyección a 30 días desde las últimas 24 h</span>
+      <div className="sa-page">
+        <main className="sa-main">
+          <section className="lt-glass sa-hero" aria-labelledby="salud-h">
+            <div className="sa-hero-labels">
+              <span className="cor-label">Salud · capas gratuitas</span>
+              <span className="cor-label">Proyección a 30 días</span>
             </div>
-            {tightest?.label === "Neon · cómputo" && tightPct > 0 && (
-              <p className={tightPct >= WARN_PCT ? "cor-amber text-[13.5px]" : "cor-body text-[13.5px]"}>
-                Lo más cerca de su límite es el cómputo de Neon ({pctLabel(tightPct)}): cada sync lo mantiene despierto{" "}
-                {FREE_TIERS.neon.suspendAfterMin} min.
-              </p>
-            )}
+            <h1 id="salud-h" className="cor-h1 lt-rise">
+              {rejectedLast ? <span className="lt-bad">El último sync no se guardó.</span> : synced ? "Todo al día." : "Esperando a Plania."}
+              {watch > 0 && (
+                <>
+                  {" "}
+                  <span className="cor-amber">{watch === 1 ? "Una cosa que vigilar." : `${watch} cosas que vigilar.`}</span>
+                </>
+              )}
+            </h1>
+            {lede && <p className="sa-lede">{lede}</p>}
             <Gauges rows={gauges} />
             <UsageFacts
               ideasUsed={usage.ideasUsed}
               ideasLimit={usage.ideasLimit}
               ideasResetAt={usage.ideasResetAt}
+              syncCount={usage.syncCount}
               hits={usage.hits}
               rows={usage.rows}
+              checkedOn={FREE_TIERS.checkedOn}
             />
-            <p className="cor-cap">
-              Cifras de Vercel Hobby y Neon Free consultadas el {FREE_TIERS.checkedOn} en su documentación. Solo ve lo que
-              Light registra: /api/sync y la base.
-            </p>
           </section>
 
-          <section className="lt-card" aria-labelledby="velocidad-h">
-            <div className="lt-card-head">
-              <h2 id="velocidad-h" className="cor-label">
-                Velocidad · tus visitas, p75
-              </h2>
-            </div>
-            <VitalTiles vitals={vitals} />
-          </section>
-
-          <section className="lt-card" aria-labelledby="registro-h">
-            <div className="lt-card-head flex-wrap">
+          <section className="lt-glass sa-log-card" aria-labelledby="registro-h">
+            <div className="sa-log-head">
               <h2 id="registro-h" className="cor-label">
                 Registro
               </h2>
-              <span className="cor-cap">últimas {AUDIT_SHOWN}</span>
+              <span className="lt-cap">últimas {AUDIT_SHOWN}</span>
             </div>
             <AuditList rows={audit} />
-            <p className="cor-cap">{AUDIT_NOTE}</p>
+            <p className="lt-cap cor-muted">{AUDIT_NOTE}</p>
           </section>
-        </div>
+        </main>
 
-        <aside className="lt-aside" aria-label="Este dispositivo y el acceso">
-          <section className="lt-card" aria-labelledby="app-h">
+        {/* First on a wide screen (CSS order), after the hero on a phone; nothing in it takes focus. */}
+        <aside className="sa-pulse" aria-labelledby="latido-h">
+          <h2 id="latido-h" className="lt-sr">
+            Latido de sincronización · 24 h
+          </h2>
+          <BeatGauge summary={beat} bucketMin={bucketMin} lastSyncAt={usage.lastSyncAt} lastOk={usage.lastOk} />
+          <BeatStrip summary={beat} bucketMin={bucketMin} />
+          <section className="sa-speed" aria-labelledby="velocidad-h">
+            <h2 id="velocidad-h" className="cor-label">
+              Velocidad · tus visitas, p75
+            </h2>
+            <VitalFigures vitals={vitals} />
+          </section>
+          <ul className="sa-chips" aria-label="Resumen">
+            <li className={rejectedLast ? "sa-chip lt-bad" : synced ? "sa-chip lt-good" : "sa-chip"}>
+              {rejectedLast ? "Sync rechazado" : synced ? "Sync correcto" : "Sin sync"}
+            </li>
+            {contract != null && (
+              <li className={contractOff ? "sa-chip cor-amber" : "sa-chip"}>
+                Contrato v{contract}
+                {contractOff && ` · Light espera v${SCHEMA_VERSION}`}
+              </li>
+            )}
+            {state?.planiaVersion && <li className="sa-chip">Plania {state.planiaVersion}</li>}
+            {panels && panels.passkey.passkeys.length > 0 && <li className="sa-chip lt-good">Passkey activa</li>}
+          </ul>
+        </aside>
+
+        <aside className="sa-side" aria-label="Este dispositivo y el acceso">
+          <section className="lt-glass flat sa-card" aria-labelledby="app-h">
             <h2 id="app-h" className="cor-label">
               Esta app
             </h2>
@@ -155,28 +144,29 @@ async function SaludContent() {
           {panels ? (
             <>
               <h2 className="lt-sr">Acceso</h2>
-              <div className="lt-card">
+              <div className="lt-glass flat sa-card">
                 <SessionsPanel {...panels.sessions} />
               </div>
-              <div className="lt-card">
+              <div className="lt-glass flat sa-card">
                 <ClientsPanel {...panels.clients} />
               </div>
-              <div className="lt-card">
+              <section className="lt-glass flat sa-card" aria-labelledby="llaves-h">
+                <h3 id="llaves-h" className="cor-label">
+                  Passkey y dos factores
+                </h3>
                 <PasskeyPanel {...panels.passkey} />
-              </div>
-              <div className="lt-card">
                 <TwoFactorPanel {...panels.twoFactor} />
-              </div>
+              </section>
             </>
           ) : (
-            <p className="cor-text text-[13px]">No se pudo leer la sesión actual.</p>
+            <p className="lt-cap">No se pudo leer la sesión actual.</p>
           )}
 
           <div className="sa-phone-only">
             <SignOutButton variant="outline" />
           </div>
         </aside>
-      </main>
+      </div>
     </Shell>
   );
 }

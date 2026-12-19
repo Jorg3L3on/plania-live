@@ -5,12 +5,23 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { authClient } from "@/lib/auth-client";
 
 const noSubscribe = () => () => {};
+const browserHasPasskeys = () => typeof window !== "undefined" && typeof window.PublicKeyCredential === "function";
 /** True in a browser that can do WebAuthn; false during server render (so there is no hydration mismatch). */
 export function usePasskeySupport(): boolean {
-  return useSyncExternalStore(
-    noSubscribe,
-    () => typeof window !== "undefined" && typeof window.PublicKeyCredential === "function",
-    () => false,
+  return useSyncExternalStore(noSubscribe, browserHasPasskeys, () => false);
+}
+/** The same, but `null` during server render: the sign-in door keeps the passkey's place until it knows. */
+function usePasskeyState(): boolean | null {
+  return useSyncExternalStore(noSubscribe, browserHasPasskeys, () => null);
+}
+
+/** A key: the sign-in door's passkey button. */
+function KeyIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="8" cy="15" r="4" />
+      <path d="m11 12 8-8M16 7l3 3M14 9l2 2" />
+    </svg>
   );
 }
 
@@ -54,9 +65,9 @@ function ProblemText({ problem, passkeys }: { problem: Problem; passkeys: boolea
     : problem.kind === "cooldown" ? (problem.minutes ? `Demasiados intentos. Espera ${problem.minutes} min.` : "Demasiados intentos. Espera unos minutos.")
     : "No se pudo entrar. Vuelve a intentarlo en un momento.";
   return (
-    <p role="alert" className="text-sm" style={{ color: "var(--cor-red)" }}>
+    <p role="alert" className="lt-door-problem">
       {text}
-      {problem.kind === "cooldown" && passkeys && <span className="cor-body"> La passkey sigue disponible.</span>}
+      {problem.kind === "cooldown" && passkeys && <span> La passkey sigue disponible.</span>}
     </p>
   );
 }
@@ -69,7 +80,8 @@ function ProblemText({ problem, passkeys }: { problem: Problem; passkeys: boolea
  */
 export function SignInForm() {
   const router = useRouter();
-  const passkeys = usePasskeySupport();
+  const passkeyState = usePasskeyState();
+  const passkeys = passkeyState === true;
   const [step, setStep] = useState<"password" | "code">("password");
   const [codeKind, setCodeKind] = useState<"totp" | "backup">("totp");
   const [pending, setPending] = useState<"password" | "code" | "passkey" | null>(null);
@@ -151,25 +163,32 @@ export function SignInForm() {
     finish(data);
   }
 
-  const passkeyButton = passkeys && (
-    <button type="button" className="cor-btn secondary w-full" disabled={pending !== null} onClick={signInWithPasskey}>
-      <PasskeyIcon />
-      {pending === "passkey" ? "Esperando la passkey…" : "Entrar con passkey"}
-    </button>
+  // Before hydration the button holds its place (disabled), so the form does not jump when it turns out to work; a
+  // browser without WebAuthn drops it, and «Continuar» becomes the primary action.
+  const passkeyButton = passkeyState !== false && (
+    <>
+      <button type="button" className="cor-btn primary lt-door-act" disabled={pending !== null || passkeyState === null} onClick={signInWithPasskey}>
+        <KeyIcon />
+        {pending === "passkey" ? "Esperando la passkey…" : "Entrar con passkey"}
+      </button>
+      <p className="lt-rule" aria-hidden>
+        <span className="cor-label">o con contraseña</span>
+      </p>
+    </>
   );
 
   if (step === "code") {
     const totp = codeKind === "totp";
     return (
       <form
-        className="flex w-full max-w-xs flex-col gap-3 text-left"
+        className="lt-signin"
         onSubmit={(event) => {
           event.preventDefault();
           void verifyCode(new FormData(event.currentTarget));
         }}
       >
-        <div className="flex flex-col gap-1.5">
-          <label className="cor-label" htmlFor="sign-in-code">
+        <div className="lt-field">
+          <label htmlFor="sign-in-code">
             {totp ? "Código de la app" : "Código de respaldo"}
           </label>
           {totp ? (
@@ -177,7 +196,7 @@ export function SignInForm() {
               key="totp"
               id="sign-in-code"
               name="code"
-              className="cor-input w-full tracking-widest"
+              className="cor-input code"
               inputMode="numeric"
               autoComplete="one-time-code"
               pattern="[0-9]{6}"
@@ -186,15 +205,15 @@ export function SignInForm() {
               autoFocus
             />
           ) : (
-            <input key="backup" id="sign-in-code" name="code" className="cor-input w-full" autoComplete="off" spellCheck={false} required autoFocus />
+            <input key="backup" id="sign-in-code" name="code" className="cor-input code" autoComplete="off" spellCheck={false} required autoFocus />
           )}
-          <p className="cor-cap">{totp ? "Seis cifras de tu app de autenticación." : "Cada código de respaldo sirve una sola vez."}</p>
+          <p className="lt-cap lt-door-note">{totp ? "Seis cifras de tu app de autenticación." : "Cada código de respaldo sirve una sola vez."}</p>
         </div>
         {problem && <ProblemText problem={problem} passkeys={passkeys} />}
-        <button type="submit" className="cor-btn primary w-full" disabled={pending !== null}>
+        <button type="submit" className="cor-btn primary lt-door-act" disabled={pending !== null}>
           {pending === "code" ? "Comprobando…" : "Entrar"}
         </button>
-        <div className="flex flex-wrap justify-between gap-2">
+        <div className="lt-door-alts">
           <button
             type="button"
             className="cor-btn quiet small"
@@ -222,29 +241,26 @@ export function SignInForm() {
 
   return (
     <form
-      className="flex w-full max-w-xs flex-col gap-3 text-left"
+      className="lt-signin"
       onSubmit={(event) => {
         event.preventDefault();
         void signInWithPassword(new FormData(event.currentTarget));
       }}
     >
-      <div className="flex flex-col gap-1.5">
-        <label className="cor-label" htmlFor="sign-in-email">
-          Correo
-        </label>
-        <input id="sign-in-email" name="email" type="email" autoComplete="username" required className="cor-input w-full" />
+      {passkeyButton}
+      <div className="lt-field">
+        <label htmlFor="sign-in-email">Correo</label>
+        <input id="sign-in-email" name="email" type="email" autoComplete="username" placeholder="tu@correo" required className="cor-input" />
       </div>
-      <div className="flex flex-col gap-1.5">
-        <label className="cor-label" htmlFor="sign-in-password">
-          Contraseña
-        </label>
-        <input id="sign-in-password" name="password" type="password" autoComplete="current-password" required className="cor-input w-full" />
+      <div className="lt-field">
+        <label htmlFor="sign-in-password">Contraseña</label>
+        <input id="sign-in-password" name="password" type="password" autoComplete="current-password" required className="cor-input" />
       </div>
       {problem && <ProblemText problem={problem} passkeys={passkeys} />}
-      <button type="submit" className="cor-btn primary w-full" disabled={pending !== null}>
-        {pending === "password" ? "Entrando…" : "Entrar"}
+      <button type="submit" className={passkeyState === false ? "cor-btn primary lt-door-act" : "cor-btn secondary lt-door-act"} disabled={pending !== null}>
+        {pending === "password" ? "Entrando…" : "Continuar"}
       </button>
-      {passkeyButton}
+      <p className="lt-cap lt-door-note">Si tienes dos factores activos, después te pedirá el código de 6 dígitos.</p>
     </form>
   );
 }

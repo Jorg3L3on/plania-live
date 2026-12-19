@@ -1,7 +1,7 @@
 import type { ReactNode, SVGProps } from "react";
 
 // The handful of icons Light draws, inline: no icon package in the bundle. All are decorative (aria-hidden); the
-// control that holds one carries the name.
+// control that holds one carries the name. 24px grid, round caps, currentColor.
 function Icon({ children, size = 16, ...props }: SVGProps<SVGSVGElement> & { size?: number; children: ReactNode }) {
   return (
     <svg
@@ -10,7 +10,7 @@ function Icon({ children, size = 16, ...props }: SVGProps<SVGSVGElement> & { siz
       height={size}
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
@@ -23,7 +23,7 @@ function Icon({ children, size = 16, ...props }: SVGProps<SVGSVGElement> & { siz
 type P = Omit<SVGProps<SVGSVGElement>, "children"> & { size?: number };
 
 export const SearchIcon = (p: P) => (
-  <Icon {...p}>
+  <Icon strokeWidth="2.2" {...p}>
     <circle cx="11" cy="11" r="7" />
     <path d="m20 20-3.5-3.5" />
   </Icon>
@@ -59,5 +59,39 @@ export const CloseIcon = (p: P) => (
 export const CheckIcon = (p: P) => (
   <Icon {...p}>
     <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </Icon>
+);
+/** «Dejar idea»: an arrow up. */
+export const SendIcon = (p: P) => (
+  <Icon strokeWidth="2.4" {...p}>
+    <path d="M12 19V5M6 11l6-6 6 6" />
+  </Icon>
+);
+export const ArrowRightIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </Icon>
+);
+export const SignOutIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l4-4-4-4M14 12H4" />
+  </Icon>
+);
+/** The theme follows the system: a circle, half filled. */
+export const AutoThemeIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="8" />
+    <path d="M12 4a8 8 0 0 1 0 16Z" fill="currentColor" stroke="none" />
+  </Icon>
+);
+export const SunIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4" />
+  </Icon>
+);
+export const MoonIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
   </Icon>
 );

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
 
-/** Accept or refuse; Better Auth answers with the client's redirect (code or access_denied). */
+/** Refuse or accept, side by side; Better Auth answers with the client's redirect (code or access_denied). */
 export function ConsentButtons() {
   const [pending, setPending] = useState<"accept" | "deny" | null>(null);
   const [failed, setFailed] = useState(false);
@@ -22,20 +22,20 @@ export function ConsentButtons() {
   }
 
   return (
-    <div className="flex flex-col items-center gap-3">
-      <div className="flex gap-3">
-        <button type="button" className="cor-btn secondary" disabled={pending !== null} onClick={() => decide(false)}>
-          {pending === "deny" ? "Cancelando…" : "Cancelar"}
+    <>
+      <div className="lt-decide">
+        <button type="button" className="cor-btn secondary lt-door-act" disabled={pending !== null} onClick={() => decide(false)}>
+          {pending === "deny" ? "Denegando…" : "Denegar"}
         </button>
-        <button type="button" className="cor-btn primary" disabled={pending !== null} onClick={() => decide(true)}>
+        <button type="button" className="cor-btn primary lt-door-act" disabled={pending !== null} onClick={() => decide(true)}>
           {pending === "accept" ? "Conectando…" : "Permitir"}
         </button>
       </div>
       {failed && (
-        <p role="alert" className="text-sm" style={{ color: "var(--cor-red)" }}>
+        <p role="alert" className="lt-door-problem">
           No se pudo completar. Vuelve a conectar desde Claude.
         </p>
       )}
-    </div>
+    </>
   );
 }

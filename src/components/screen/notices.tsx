@@ -1,17 +1,23 @@
 import { SCHEMA_VERSION } from "@/contract/light-contract";
 import type { SyncStateRow } from "@/server/screen-data";
+import { WaitingArt } from "./door";
 import { CheckIcon } from "./icons";
 
 /** Plania local speaks another contract version: Light kept the last snapshot it understood. */
 export function UpdateNotice({ state }: { state: SyncStateRow | null }) {
   if (state?.schemaVersion == null || state.schemaVersion === SCHEMA_VERSION) return null;
   return (
-    <div role="alert" className="cor-notice">
-      <p className="cor-label amber">Actualiza Plania Light</p>
-      <p className="mt-1">
-        Plania local envía la versión {state.schemaVersion} del contrato y esta versión de Light entiende la {SCHEMA_VERSION}.
-        Lo que ves es la última foto que Light pudo leer.
+    <div role="alert" className="lt-glass lt-update">
+      <p className="lt-state-numeral" aria-hidden>
+        v{state.schemaVersion}
       </p>
+      <div>
+        <p className="cor-label amber">Actualiza Plania Light</p>
+        <p>
+          Plania local envía la versión {state.schemaVersion} del contrato y esta versión de Light entiende la {SCHEMA_VERSION}.
+          Lo que ves es la última foto que Light pudo leer.
+        </p>
+      </div>
     </div>
   );
 }
@@ -22,9 +28,13 @@ export function UpdateNotice({ state }: { state: SyncStateRow | null }) {
  */
 export function EmptyState({ rejected = false }: { rejected?: boolean }) {
   return (
-    <div className="cor-empty">
-      <p className="cor-h2">Aún no hay foto de Plania</p>
-      <p className="cor-text">Light está lista y esperando. Falta un paso, y se da en tu Mac.</p>
+    <section aria-labelledby="primera-foto" className="lt-glass lt-state lt-rise">
+      <span className="cor-label">Primera vez · sin foto</span>
+      <WaitingArt />
+      <h1 id="primera-foto" className="lt-state-title">
+        Aún no hay foto de Plania
+      </h1>
+      <p className="lt-state-text">Light está lista y esperando. Falta un paso, y se da en tu Mac.</p>
       <ol className="lt-steps">
         <li className="lt-step done">
           <span className="lt-step-mark">
@@ -58,6 +68,7 @@ export function EmptyState({ rejected = false }: { rejected?: boolean }) {
           </div>
         </li>
       </ol>
-    </div>
+      <p className="lt-cap lt-state-foot">Light nunca llama a tu Mac: espera.</p>
+    </section>
   );
 }

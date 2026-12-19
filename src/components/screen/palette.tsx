@@ -4,21 +4,37 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { JumpItem } from "@/app/api/jump/route";
 import { SearchIcon } from "./icons";
+import { Logo } from "./logo";
 import { COMPOSE_EVENT } from "./pulse-store";
 
 const OPEN_EVENT = "light:palette";
 
 type Row = JumpItem & { run?: () => void; keys?: string };
 
+// The list in three groups, in this order: projects, places and actions, then initiatives and ideas by key.
+const GROUPS = ["projects", "actions", "keys"] as const;
+type Group = (typeof GROUPS)[number];
+const GROUP_LABEL: Record<Group, string> = { projects: "Proyectos", actions: "Ir y hacer", keys: "Iniciativas e ideas" };
+const groupOf = (row: Row): Group => (row.key ? "keys" : row.keys ? "actions" : "projects");
+const waits = (row: Row) => /te esper/.test(row.hint);
+
 const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-/** The header's «Buscar o saltar» button. The palette itself is mounted once, by the shell. */
+/** The header's «Buscar o saltar» pill (an icon on a phone). The palette itself is mounted once, by the shell. */
 export function PaletteButton() {
   return (
-    <button type="button" className="lt-search" onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))} aria-haspopup="dialog">
+    <button
+      type="button"
+      className="lt-ctl lt-search"
+      onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))}
+      aria-haspopup="dialog"
+      aria-label="Buscar o saltar"
+      aria-keyshortcuts="Control+K"
+    >
       <SearchIcon size={14} />
-      Buscar o saltar
-      <kbd className="lt-kbd">Ctrl K</kbd>
+      <span className="lt-wide">
+        Buscar o saltar <kbd className="lt-kbd">Ctrl K</kbd>
+      </span>
     </button>
   );
 }
@@ -148,7 +164,7 @@ export function Palette() {
         }}
       >
         <label className="lt-palette-in">
-          <span className="cor-label">Ir a</span>
+          <SearchIcon size={18} />
           <input
             ref={input}
             type="text"
@@ -157,7 +173,7 @@ export function Palette() {
             aria-controls="lt-palette-list"
             aria-activedescendant={rows[active] ? `lt-palette-${active}` : undefined}
             aria-label="Proyecto, clave o acción"
-            placeholder="Proyecto, clave o acción…"
+            placeholder="Un proyecto, una clave como PL-42 o una acción…"
             autoComplete="off"
             spellCheck={false}
             value={query}
@@ -169,31 +185,38 @@ export function Palette() {
           <kbd className="lt-kbd">Esc</kbd>
         </label>
         <div id="lt-palette-list" role="listbox" aria-label="Resultados" className="lt-palette-list">
-          {rows.length === 0 && <p className="cor-text px-3 py-3">Nada con ese nombre.</p>}
-          {rows.map((row, i) => (
-            <div
-              key={`${row.href}-${row.key ?? row.label}`}
-              id={`lt-palette-${i}`}
-              role="option"
-              aria-selected={i === active}
-              className="lt-palette-row"
-              onMouseMove={() => setAt(i)}
-              onClick={() => go(row)}
-            >
-              <span>
-                {row.key && <span className="cor-key mr-2">{row.key}</span>}
-                {row.label}
-              </span>
-              <span className="cor-cap shrink-0">{row.keys ? <kbd className="lt-kbd">{row.keys}</kbd> : row.hint}</span>
-            </div>
-          ))}
+          {rows.length === 0 && <p className="cor-text px-4 py-3">Nada con ese nombre.</p>}
+          {GROUPS.map((group) => {
+            const members = rows.map((row, i) => [row, i] as const).filter(([row]) => groupOf(row) === group);
+            if (members.length === 0) return null;
+            return (
+              <div key={group} role="group" aria-labelledby={`lt-palette-g-${group}`} className="lt-palette-group">
+                <span id={`lt-palette-g-${group}`} role="presentation" className="cor-label">
+                  {GROUP_LABEL[group]}
+                </span>
+                {members.map(([row, i]) => (
+                  <div
+                    key={`${row.href}-${row.key ?? row.label}`}
+                    id={`lt-palette-${i}`}
+                    role="option"
+                    aria-selected={i === active}
+                    className="lt-palette-row"
+                    onMouseMove={() => setAt(i)}
+                    onClick={() => go(row)}
+                  >
+                    {group === "projects" && <Logo slug={row.href.replace(/^\/p\//, "")} title={row.label} size="md" tone={waits(row) ? "amber" : undefined} />}
+                    {row.key && <span className="cor-key">{row.key}</span>}
+                    <span className="lt-palette-label">{row.label}</span>
+                    {row.keys ? <kbd className="lt-kbd">{row.keys}</kbd> : <span className={waits(row) ? "lt-cap amber" : "lt-cap"}>{row.hint}</span>}
+                  </div>
+                ))}
+              </div>
+            );
+          })}
         </div>
         <p className="lt-palette-foot">
-          <span>↑ ↓ moverse</span>
-          <span>↵ abrir</span>
-          <span>g c · g i · g s ir</span>
-          <span>i idea</span>
-          <span>j k filas</span>
+          <span className="cor-cap">↑↓ moverse · ↵ abrir · g c · g i · g s ir · i idea · j k por la página</span>
+          <span className="lt-cap">Solo te mueve. Nada aquí actúa sobre Plania.</span>
         </p>
       </div>
     </div>

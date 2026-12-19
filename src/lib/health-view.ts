@@ -164,3 +164,76 @@ export function formatAmount(n: number, unit: string): string {
   }
   return `${nf.format(n)} ${unit}`;
 }
+
+/** At or past this share of a free tier, a gauge (and the page's title) asks the owner to watch it. */
+export const HEADROOM_WARN_PCT = 80;
+
+const TIER_NAMES: Record<string, string> = {
+  "Neon · cómputo": "el cómputo de Neon",
+  "Neon · almacenamiento": "el almacenamiento de Neon",
+  "Vercel · invocaciones de funciones": "las funciones de Vercel",
+};
+
+/**
+ * The hero's one line about the gauge closest to its limit (rows already ordered by `byTightest`), or null when
+ * nothing is in use yet. «Lo más cerca de su límite es el cómputo de Neon (82 %): cada sync lo mantiene despierto
+ * 5 min. El resto va holgado.»
+ */
+export function headroomLine(
+  rows: { label: string; used: number; limit: number }[],
+  neonAwakeMin: number,
+  warnPct = HEADROOM_WARN_PCT,
+): string | null {
+  const [first, ...rest] = rows;
+  if (!first) return null;
+  const pct = usedPct(first);
+  if (pct <= 0) return null;
+  const name = TIER_NAMES[first.label] ?? `«${first.label}»`;
+  const why = first.label === "Neon · cómputo" ? `: cada sync lo mantiene despierto ${nf.format(neonAwakeMin)} min` : "";
+  const easy = rest.every((r) => usedPct(r) < warnPct) ? " El resto va holgado." : "";
+  return `Lo más cerca de su límite es ${name} (${pctLabel(pct)})${why}.${easy}`;
+}
+
+// ---------------------------------------------------------------------------
+// Heartbeat, drawn
+// ---------------------------------------------------------------------------
+
+export type BeatRun = { state: BeatTick["state"]; start: number; length: number };
+
+/** Consecutive ticks in the same state, so the strip draws one bar per stretch and a gap reads as a gap. */
+export function beatRuns(ticks: Pick<BeatTick, "state">[]): BeatRun[] {
+  const runs: BeatRun[] = [];
+  ticks.forEach((t, i) => {
+    const last = runs.at(-1);
+    if (last && last.state === t.state) last.length++;
+    else runs.push({ state: t.state, start: i, length: 1 });
+  });
+  return runs;
+}
+
+/**
+ * The beat in words beside the ring: steady when no stretch of three buckets or more went without a stored sync.
+ * «Latido constante» · «Sin rechazos en 24 h».
+ */
+export function beatVerdict(
+  s: Pick<BeatSummary, "beaten" | "rejected" | "longestGapMin">,
+  bucketMin: number,
+): { title: string; steady: boolean; refused: string } {
+  const steady = s.beaten > 0 && s.longestGapMin < bucketMin * 3;
+  const title = s.beaten === 0 ? "Sin latido en 24 h" : steady ? "Latido constante" : "Latido con huecos";
+  const refused =
+    s.rejected === 0 ? "Sin rechazos en 24 h" : s.rejected === 1 ? "1 sync rechazado en 24 h" : `${nf.format(s.rejected)} syncs rechazados en 24 h`;
+  return { title, steady, refused };
+}
+
+// ---------------------------------------------------------------------------
+// Audit log
+// ---------------------------------------------------------------------------
+
+const AUDIT_BAD = new Set(["sign_in_failed", "sign_in_locked", "sync_rejected", "sync_schema_mismatch", "mcp_rejected"]);
+const AUDIT_GOOD = new Set(["sign_in", "passkey_added", "two_factor_on"]);
+
+/** The colour of a log entry's kind: failures and refusals bad, the owner getting in or locking it down good. */
+export function auditTone(kind: string): "good" | "bad" | null {
+  return AUDIT_BAD.has(kind) ? "bad" : AUDIT_GOOD.has(kind) ? "good" : null;
+}

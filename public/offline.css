@@ -1,11 +1,67 @@
-/* /offline.html, served by the service worker when a navigation fails. A linked file because the proxy's CSP
-   (style-src 'self' + nonce) covers /offline.html and would block an inline <style>. */
-:root { color-scheme: dark; }
-html, body { margin: 0; min-height: 100%; background: #050507; color: #f4f4f6; }
-body { display: grid; min-height: 100svh; place-items: center; padding: 24px; box-sizing: border-box; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
-main { max-width: 420px; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
-h1 { margin: 0; font-size: 32px; line-height: 1.05; font-weight: 500; letter-spacing: -0.03em; }
-p { margin: 0; color: #c9c9d2; }
-a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 10px; background: #f4f4f6; color: #050507; font-weight: 600; text-decoration: none; }
-a:hover { background: #fff; }
-a:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
+/* /offline.html, served by the service worker when a navigation fails: the doors' card (src/app/door.css) without the
+   app. A linked file because the proxy's CSP (style-src 'self' + nonce) covers /offline.html and would block an inline
+   <style>; and only a stylesheet can follow prefers-color-scheme. Night by default, day under a light system theme.
+   The values are light.css's tokens, copied: keep them in step. No fonts or other requests: system type only. */
+:root {
+  color-scheme: dark;
+  --bg: radial-gradient(1100px 700px at 50% 34%, #1c2c5a 0, transparent 62%), radial-gradient(900px 600px at 88% 96%, #15264d 0, transparent 60%), #0a1022;
+  --bg-base: #0a1022;
+  --glass: rgba(255, 255, 255, 0.06);
+  --glass-solid: #161f38;
+  --line: rgba(255, 255, 255, 0.1);
+  --t1: #f2f5fb;
+  --t2: #b9c2d6;
+  --t3: #8f9ab3;
+  --acc: #6cc4ff;
+  --on: #06203a;
+  --accbg: rgba(108, 196, 255, 0.16);
+  --sh: 0 30px 80px rgba(0, 0, 0, 0.35);
+  --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --bg: radial-gradient(900px 620px at 12% 8%, #bdd6ff 0, transparent 62%), radial-gradient(900px 700px at 92% 18%, #d9c2f8 0, transparent 60%), radial-gradient(1000px 600px at 60% 105%, #ffdfc0 0, transparent 60%), radial-gradient(800px 600px at 0 100%, #cfc4f6 0, transparent 60%), #eef2fa;
+    --bg-base: #eef2fa;
+    --glass: rgba(255, 255, 255, 0.6);
+    --glass-solid: #f9fbff;
+    --line: rgba(22, 32, 64, 0.09);
+    --t1: #141a2b;
+    --t2: #434c63;
+    --t3: #4b546c;
+    --acc: #1560d4;
+    --on: #ffffff;
+    --accbg: rgba(21, 96, 212, 0.1);
+    --sh: 0 24px 60px rgba(60, 70, 120, 0.14);
+  }
+}
+* { box-sizing: border-box; }
+html { background: var(--bg-base); }
+body { margin: 0; min-height: 100svh; display: flex; flex-direction: column; gap: 24px; padding: 28px 40px 32px; color: var(--t1); font: 14px/1.45 var(--sans); }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--bg); pointer-events: none; }
+header { display: flex; }
+.name { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--glass); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); font-size: 13px; font-weight: 600; }
+.name > span:not(.dot) { color: var(--t3); font-weight: 500; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 5px var(--accbg); }
+main { flex: 1; display: flex; align-items: center; justify-content: center; }
+.card { width: 100%; max-width: 440px; min-height: 320px; display: flex; flex-direction: column; gap: 14px; padding: 36px; border-radius: 28px; border: 1px solid var(--line); background: var(--glass); box-shadow: var(--sh); -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px); animation: rise 600ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.label { font: 500 11px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--t3); }
+svg { flex: none; color: var(--t3); }
+.lit { fill: var(--acc); }
+h1 { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; }
+p { margin: 0; color: var(--t2); }
+.btn { align-self: flex-start; margin-top: auto; display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 999px; background: var(--acc); color: var(--on); font-size: 13.5px; font-weight: 600; text-decoration: none; }
+.btn:hover { opacity: 0.9; }
+.btn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+footer { text-align: center; font-size: 12.5px; color: var(--t3); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .name, .card { background: var(--glass-solid); }
+}
+@media (max-width: 767px) {
+  body { gap: 20px; padding: max(20px, env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card { animation: none; }
+}
