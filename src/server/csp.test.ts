@@ -32,20 +32,20 @@ describe("Content-Security-Policy", () => {
     });
   });
 
-  it("adds only eval and the HMR websocket in development, and no upgrade", () => {
+  it("adds only eval, inline styles for the dev overlay and the HMR websocket in development, and no upgrade", () => {
     const p = parse(buildCsp({ nonce: "abc", dev: true }));
     expect(p["script-src"]).toEqual(["'self'", "'nonce-abc'", "'strict-dynamic'", "'unsafe-eval'"]);
+    expect(p["style-src"]).toEqual(["'self'", "'unsafe-inline'"]);
     expect(p["connect-src"]).toEqual(["'self'", "ws:", "wss:"]);
     expect(p["upgrade-insecure-requests"]).toBeUndefined();
     expect(cspDirectives({ nonce: "abc", dev: true })).toHaveLength(13);
   });
 
-  it("never allows inline scripts or styles without the nonce", () => {
+  it("never allows inline scripts without the nonce, nor inline styles in production", () => {
     for (const dev of [true, false]) {
-      const p = parse(buildCsp({ nonce: "n", dev }));
-      expect(p["script-src"]).not.toContain("'unsafe-inline'");
-      expect(p["style-src"]).not.toContain("'unsafe-inline'");
+      expect(parse(buildCsp({ nonce: "n", dev }))["script-src"]).not.toContain("'unsafe-inline'");
     }
+    expect(parse(buildCsp({ nonce: "n", dev: false }))["style-src"]).not.toContain("'unsafe-inline'");
   });
 
   it("uses a fresh, unguessable nonce per call", () => {

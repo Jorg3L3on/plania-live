@@ -19,7 +19,9 @@ export function cspDirectives({ nonce, dev }: CspOptions): [string, string[]][] 
     ["default-src", ["'self'"]],
     // React needs eval only in development (server error stacks in the browser).
     ["script-src", ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(dev ? ["'unsafe-eval'"] : [])]],
-    ["style-src", ["'self'", `'nonce-${nonce}'`]],
+    // Next's dev overlay injects <style> elements without the nonce (its shadow DOM and its font), so development allows
+    // inline styles. The nonce must go too: next to a nonce, browsers ignore 'unsafe-inline'. Production stays nonce-only.
+    ["style-src", ["'self'", ...(dev ? ["'unsafe-inline'"] : [`'nonce-${nonce}'`])]],
     // The orbit map and the charts position things with inline `style` attributes; elements stay nonce-only.
     ["style-src-attr", ["'unsafe-inline'"]],
     ["img-src", ["'self'", "data:", "blob:"]],
