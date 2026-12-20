@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
-import { STALE_AFTER_MS } from "@/lib/freshness";
+import { freshness } from "@/lib/freshness";
 import { useNow } from "./clock";
 import { IDEA_LEFT_EVENT, getPulse, setPulse, usePulse } from "./pulse-store";
 
@@ -10,7 +10,7 @@ import { IDEA_LEFT_EVENT, getPulse, setPulse, usePulse } from "./pulse-store";
 export const PULSE_MS = { normal: 20_000, eager: 5_000, stale: 60_000 } as const;
 const EAGER_FOR_MS = 90_000;
 
-type Pulse = { sync: number | null; ok: boolean; data: number | null; waiting: number; ideas: number | null };
+type Pulse = { sync: number | null; ok: boolean; due: number | null; data: number | null; waiting: number; ideas: number | null };
 const revOf = (p: Pick<Pulse, "data" | "waiting" | "ideas">) => `${p.data ?? 0}.${p.waiting}.${p.ideas ?? 0}`;
 
 const ICON = "/icons/icon.svg";
@@ -22,7 +22,7 @@ const ICON_WAITING = "/icons/icon-waiting.svg";
  * only moves the clock. Nothing runs while the tab is hidden or the device is offline. It also owns what shows
  * outside the page: «(1)» in the tab title, the amber dot on the icon, the installed app's badge.
  */
-export function LivePulse({ syncAt, rev, waiting }: { syncAt: number | null; rev: string; waiting: number }) {
+export function LivePulse({ syncAt, dueAt, rev, waiting }: { syncAt: number | null; dueAt: number | null; rev: string; waiting: number }) {
   const router = useRouter();
   const pathname = usePathname();
   const pulse = usePulse();
@@ -33,8 +33,11 @@ export function LivePulse({ syncAt, rev, waiting }: { syncAt: number | null; rev
   // What the server just rendered is the baseline: a pulse that differs from it means the page is behind.
   useEffect(() => {
     shown.current = rev;
-    setPulse({ sync: Math.max(syncAt ?? 0, getPulse().sync ?? 0) || null, waiting });
-  }, [rev, syncAt, waiting]);
+    const p = getPulse();
+    // The newer of the two snapshots wins, and its promise with it.
+    const newer = (syncAt ?? 0) >= (p.sync ?? 0);
+    setPulse({ sync: newer ? syncAt : p.sync, due: newer ? dueAt : p.due, waiting });
+  }, [rev, syncAt, dueAt, waiting]);
 
   useEffect(() => {
     let etag: string | null = null;
@@ -43,8 +46,8 @@ export function LivePulse({ syncAt, rev, waiting }: { syncAt: number | null; rev
 
     const delay = () => {
       if (Date.now() < eagerUntil.current) return PULSE_MS.eager;
-      const sync = getPulse().sync;
-      return sync && Date.now() - sync < STALE_AFTER_MS ? PULSE_MS.normal : PULSE_MS.stale;
+      const { sync, due } = getPulse();
+      return freshness(sync, Date.now(), due).kind === "fresh" ? PULSE_MS.normal : PULSE_MS.stale;
     };
     const schedule = () => {
       window.clearTimeout(timer);
@@ -59,7 +62,7 @@ export function LivePulse({ syncAt, rev, waiting }: { syncAt: number | null; rev
           etag = res.headers.get("etag");
           const next = (await res.json()) as Pulse;
           const changed = revOf(next) !== shown.current;
-          setPulse({ sync: next.sync, waiting: next.waiting, beat: getPulse().beat + (changed ? 1 : 0) });
+          setPulse({ sync: next.sync, due: next.due, waiting: next.waiting, beat: getPulse().beat + (changed ? 1 : 0) });
           if (changed) {
             shown.current = revOf(next);
             router.refresh();
@@ -93,7 +96,7 @@ export function LivePulse({ syncAt, rev, waiting }: { syncAt: number | null; rev
   }, [router]);
 
   // The page loses its colour while the photo is old (see .lt-dim).
-  const stale = now !== null && pulse.sync !== null && now - pulse.sync >= STALE_AFTER_MS;
+  const stale = now !== null && pulse.sync !== null && freshness(pulse.sync, now, pulse.due).kind === "stale";
   useEffect(() => {
     document.documentElement.toggleAttribute("data-stale", stale);
     return () => document.documentElement.removeAttribute("data-stale");

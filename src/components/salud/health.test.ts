@@ -128,7 +128,11 @@ describe("salud view", () => {
       steady: true,
       refused: "Sin rechazos en 24 h",
     });
-    expect(beatVerdict({ beaten: 200, rejected: 1, longestGapMin: 15 }, 5)).toMatchObject({ title: "Latido con huecos", steady: false, refused: "1 sync rechazado en 24 h" });
+    expect(beatVerdict({ beaten: 200, rejected: 1, longestGapMin: 75 }, 5)).toMatchObject({ title: "Latido con huecos", steady: false, refused: "1 sync rechazado en 24 h" });
+    // Idle, Plania beats up to an hour apart: 11 empty buckets between two syncs is a rest, not a hole.
+    expect(beatVerdict({ beaten: 24, rejected: 0, longestGapMin: 55 }, 5)).toMatchObject({ title: "Latido constante", steady: true });
+    expect(beatVerdict({ beaten: 24, rejected: 0, longestGapMin: 60 }, 5).steady).toBe(true);
+    expect(beatVerdict({ beaten: 24, rejected: 0, longestGapMin: 65 }, 5).steady).toBe(false);
     expect(beatVerdict({ beaten: 0, rejected: 3, longestGapMin: 1440 }, 5)).toMatchObject({ title: "Sin latido en 24 h", refused: "3 syncs rechazados en 24 h" });
   });
 

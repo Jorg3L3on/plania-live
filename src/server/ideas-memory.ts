@@ -12,6 +12,7 @@ import {
   type IdeaRow,
   type IdeaStore,
 } from "./ideas";
+import { nextBeatAt } from "@/lib/freshness";
 import type { ApplyOutcome, SyncRouteDeps } from "./sync-route";
 
 export type MemoryIdeaStore = IdeaStore & { rows: IdeaRow[]; projects: Set<string> };
@@ -55,7 +56,7 @@ export function memoryIdeaStore(opts: { projects?: string[]; clock?: () => Date 
 /** The parts of `SyncRouteDeps` that touch storage, over a memory idea store. */
 export function memorySyncStore(store: MemoryIdeaStore, clock: () => Date = () => new Date()) {
   let lastAccepted: number | null = null;
-  const state = { lastSyncAt: null as Date | null, schemaVersion: null as unknown };
+  const state = { lastSyncAt: null as Date | null, nextBeatBy: null as Date | null, schemaVersion: null as unknown };
   const deps: Pick<SyncRouteDeps, "claimRequestTs" | "recordSchemaMismatch" | "applySnapshot"> = {
     // Same rule as `claimRequestTs` in apply-snapshot.ts: only a newer timestamp wins.
     async claimRequestTs(ts) {
@@ -69,6 +70,7 @@ export function memorySyncStore(store: MemoryIdeaStore, clock: () => Date = () =
     async applySnapshot(snap: LightSnapshot): Promise<ApplyOutcome> {
       const now = clock();
       state.lastSyncAt = now;
+      state.nextBeatBy = nextBeatAt(snap, now);
       state.schemaVersion = snap.schema_version;
       store.projects.clear();
       for (const p of snap.projects) store.projects.add(p.slug);

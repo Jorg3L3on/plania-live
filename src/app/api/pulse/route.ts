@@ -13,7 +13,7 @@ export async function GET(request: Request) {
   if (viewer.access !== "owner") return Response.json({ ok: false, error: "unauthorized" }, { status: 401, headers: NO_STORE });
 
   const pulse = await readPulse();
-  const etag = `"${pulse.syncAt ?? 0}.${pulse.dataAt ?? 0}.${pulse.waiting}.${pulse.ideasAt ?? 0}"`;
+  const etag = `"${pulse.syncAt ?? 0}.${pulse.dueAt ?? 0}.${pulse.dataAt ?? 0}.${pulse.waiting}.${pulse.ideasAt ?? 0}"`;
   if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: { ...NO_STORE, etag } });
-  return Response.json({ sync: pulse.syncAt, ok: pulse.ok, data: pulse.dataAt, waiting: pulse.waiting, ideas: pulse.ideasAt }, { headers: { ...NO_STORE, etag } });
+  return Response.json({ sync: pulse.syncAt, ok: pulse.ok, due: pulse.dueAt, data: pulse.dataAt, waiting: pulse.waiting, ideas: pulse.ideasAt }, { headers: { ...NO_STORE, etag } });
 }

@@ -31,10 +31,11 @@ const emptyData = {
 function snapshot(over: Partial<LightSnapshot> = {}, slugs = ["filo", "mic"]): LightSnapshot {
   const at = new Date(T0).toISOString();
   return {
-    schema_version: 1,
+    schema_version: 2,
     plania_version: "0.9.0",
     heartbeat: false,
     sent_at: at,
+    next_beat_by: at,
     totals: { in_review: 0, open: 1, done: 0 },
     headline: { primary: "Nadie trabaja ahora.", waiting: "" },
     projects: slugs.map((slug) => ({ slug, title: slug.toUpperCase(), headline: "", paused: false, changed_at: at, data: emptyData })),
@@ -64,12 +65,24 @@ describe("applySnapshot on Postgres", () => {
     );
     const res = await applySnapshot(db, snapshot({}, ["filo"]), T0 + 1000, new Date(T0 + 1000));
 
-    expect(syncResponseSchema.parse(res.response)).toEqual({ ok: true, schema_version: 1, pending_ideas: [] });
+    expect(syncResponseSchema.parse(res.response)).toEqual({ ok: true, schema_version: 2, pending_ideas: [] });
     expect((await db.select().from(projects)).map((p) => p.slug)).toEqual(["filo"]);
     expect(await db.select().from(activity)).toEqual([]);
     const [state] = await db.select().from(syncState);
     expect(state).toMatchObject({ lastOk: true, syncCount: 2, lastRequestTs: String(T0 + 1000), counts: { projects: 1, activity: 0 } });
     expect(await getLastAcceptedMs(db)).toBe(T0 + 1000);
+  });
+
+  it("stores by when the next beat should land, on Light's clock, on the full and the fast path", async () => {
+    const gap = (ms: number) => new Date(T0 + ms).toISOString();
+    await applySnapshot(db, snapshot({ next_beat_by: gap(15 * 60_000) }), T0, new Date(T0 + 7000));
+    let [state] = await db.select().from(syncState);
+    expect(state!.nextBeatBy).toEqual(new Date(T0 + 7000 + 15 * 60_000));
+    // A heartbeat over the same shape takes the fast path and still moves the promise.
+    const res = await applySnapshot(db, snapshot({ heartbeat: true, next_beat_by: gap(30_000) }), T0 + 1000, new Date(T0 + 9000));
+    expect(res.fastPath).toBe(true);
+    [state] = await db.select().from(syncState);
+    expect(state!.nextBeatBy).toEqual(new Date(T0 + 9000 + 30_000));
   });
 
   it("keeps at most 300 activity rows", async () => {

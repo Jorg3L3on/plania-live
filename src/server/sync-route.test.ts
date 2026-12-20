@@ -45,10 +45,11 @@ function project(slug: string, title = slug.toUpperCase(), teToca: TeToca = { co
 function snapshot(over: Partial<LightSnapshot> = {}): LightSnapshot {
   const at = new Date(T0).toISOString();
   return {
-    schema_version: 1,
+    schema_version: 2,
     plania_version: "0.9.0",
     heartbeat: false,
     sent_at: at,
+    next_beat_by: at,
     totals: { in_review: 0, open: 1, done: 0 },
     headline: { primary: "Nadie trabaja ahora.", waiting: "" },
     projects: [project("filo"), project("mic")],
@@ -195,7 +196,7 @@ describe("heartbeat fast path", () => {
   it("still applies idea updates and hands back pending ideas on the fast path", async () => {
     await applySnapshot(db, snapshot(), T0, new Date(T0));
     const res = await applySnapshot(db, snapshot({ heartbeat: true }), T0 + 1000, new Date(T0 + 1000));
-    expect(res).toMatchObject({ fastPath: true, response: { ok: true, schema_version: 1, pending_ideas: [] } });
+    expect(res).toMatchObject({ fastPath: true, response: { ok: true, schema_version: 2, pending_ideas: [] } });
   });
 });
 
