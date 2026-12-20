@@ -8,7 +8,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { IDEA_STAGES, SCHEMA_VERSION } from "@/contract/light-contract";
 import type { activity, projects, syncState } from "@/db/schema";
-import { freshness, STALE_AFTER_MS } from "@/lib/freshness";
+import { freshness, staleAt } from "@/lib/freshness";
 import {
   ADD_IDEA_MESSAGES,
   addIdea,
@@ -121,15 +121,21 @@ export function recentActivityResult(state: SyncStateRow | null, rows: ActivityR
 }
 
 export function syncStatusResult(state: SyncStateRow | null, now: Date) {
-  const f = freshness(state?.lastSyncAt, now);
+  const f = freshness(state?.lastSyncAt, now, state?.nextBeatBy);
+  const until = staleAt(state?.lastSyncAt, state?.nextBeatBy);
   const schemaMatches = state?.schemaVersion == null || state.schemaVersion === SCHEMA_VERSION;
   return {
     snapshot_at: snapshotAt(state),
     last_heartbeat_at: snapshotAt(state),
     minutes_since: state?.lastSyncAt ? Math.floor(Math.max(0, now.getTime() - state.lastSyncAt.getTime()) / 60_000) : null,
-    /** true when the last snapshot is younger than 10 minutes (Plania sends a heartbeat every 5). */
+    /**
+     * true until the time Plania promised for its next sync has passed, plus a grace (Plania beats every 30 s while
+     * it works and up to 60 min apart while idle; a snapshot from before contract v2: 10 minutes).
+     */
     current: f.kind === "fresh",
-    stale_after_minutes: STALE_AFTER_MS / 60_000,
+    next_beat_by: iso(state?.nextBeatBy),
+    stale_at: iso(until),
+    stale_after_minutes: until && state?.lastSyncAt ? Math.round((until.getTime() - state.lastSyncAt.getTime()) / 60_000) : null,
     last_ok: state?.lastOk ?? false,
     plania_version: state?.planiaVersion ?? null,
     schema_version: state?.schemaVersion ?? null,
@@ -142,7 +148,7 @@ export function syncStatusResult(state: SyncStateRow | null, now: Date) {
         : !schemaMatches
           ? "Plania habla otra versión del contrato: actualiza Plania Light."
           : f.kind === "stale"
-            ? "Plania local lleva más de 10 minutos sin sincronizar: los datos pueden estar viejos."
+            ? "Plania local no sincronizó cuando dijo que lo haría: los datos pueden estar viejos."
             : "Light está al día con Plania local.",
   };
 }
@@ -304,7 +310,7 @@ export function registerReadTools(server: McpServer, reader: McpReader, now: () 
     {
       title: "Estado de la sincronización",
       description:
-        "Cuándo llegó el último latido de Plania local y si Light está al día (deja de estarlo tras 10 minutos sin sincronizar).",
+        "Cuándo llegó el último latido de Plania local y si Light está al día (deja de estarlo cuando pasa la hora en que Plania dijo que volvería a sincronizar: 30 s mientras trabaja, hasta 60 min en reposo, más un margen).",
       annotations: READ_ONLY,
     },
     async () => {

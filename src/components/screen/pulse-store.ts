@@ -2,16 +2,19 @@
 
 import { useSyncExternalStore } from "react";
 
-/** What the open tab knows from its last pulse. `beat` goes up each time a snapshot with changes lands. */
-export type PulseState = { sync: number | null; waiting: number; beat: number };
+/**
+ * What the open tab knows from its last pulse. `due` is by when the next snapshot should land (Plania's promise);
+ * `beat` goes up each time a snapshot with changes lands.
+ */
+export type PulseState = { sync: number | null; due: number | null; waiting: number; beat: number };
 
-let state: PulseState = { sync: null, waiting: 0, beat: 0 };
+let state: PulseState = { sync: null, due: null, waiting: 0, beat: 0 };
 const EMPTY: PulseState = state;
 const listeners = new Set<() => void>();
 
 export function setPulse(next: Partial<PulseState>) {
   const merged = { ...state, ...next };
-  if (merged.sync === state.sync && merged.waiting === state.waiting && merged.beat === state.beat) return;
+  if (merged.sync === state.sync && merged.due === state.due && merged.waiting === state.waiting && merged.beat === state.beat) return;
   state = merged;
   for (const l of listeners) l();
 }

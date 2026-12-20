@@ -58,7 +58,7 @@ export function Shell({
         </div>
         <div className="cor-head-right">
           <PaletteButton />
-          {pulse && <SyncStatus lastSyncAt={pulse.syncAt} />}
+          {pulse && <SyncStatus lastSyncAt={pulse.syncAt} dueAt={pulse.dueAt} />}
           {waiting && waiting.count > 0 && (
             <Link href={waiting.href} className="lt-ctl amber" aria-label={waiting.count === 1 ? "1 te espera" : `${waiting.count} te esperan`}>
               <span aria-hidden className="cor-you" />
@@ -76,8 +76,8 @@ export function Shell({
           )}
         </div>
       </header>
-      {pulse && <StaleBanner lastSyncAt={pulse.syncAt} />}
-      {pulse && <LivePulse syncAt={pulse.syncAt} waiting={pulse.waiting} rev={`${pulse.dataAt ?? 0}.${pulse.waiting}.${pulse.ideasAt ?? 0}`} />}
+      {pulse && <StaleBanner lastSyncAt={pulse.syncAt} dueAt={pulse.dueAt} />}
+      {pulse && <LivePulse syncAt={pulse.syncAt} dueAt={pulse.dueAt} waiting={pulse.waiting} rev={`${pulse.dataAt ?? 0}.${pulse.waiting}.${pulse.ideasAt ?? 0}`} />}
       <div id="contenido" tabIndex={-1} className={wide ? "flex flex-1 flex-col outline-none" : "mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 pt-6 pb-16 outline-none sm:px-8"}>
         {children}
       </div>

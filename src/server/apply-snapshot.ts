@@ -4,6 +4,7 @@ import type { LightSnapshot } from "@/contract/light-contract";
 import { SCHEMA_VERSION } from "@/contract/light-contract";
 import { runBatch, type Db } from "@/db";
 import { activity, ideas, projects, syncBeat, syncState } from "@/db/schema";
+import { nextBeatAt } from "@/lib/freshness";
 
 import { auditInsert, auditPrune } from "./audit";
 import { STATUS_FOR_UPDATE, UPDATE_ALLOWED_FROM } from "./ideas";
@@ -144,7 +145,13 @@ export async function applySnapshot(
 
   // Never moves the replay guard backwards (the claim already wrote this request's time).
   const requestTs = sql`case when ${olderThan(requestTsMs)} then ${String(requestTsMs)} else ${syncState.lastRequestTs} end`;
-  const common = { lastSyncAt: now, lastOk: true, planiaVersion: snap.plania_version, schemaVersion: snap.schema_version };
+  const common = {
+    lastSyncAt: now,
+    lastOk: true,
+    planiaVersion: snap.plania_version,
+    schemaVersion: snap.schema_version,
+    nextBeatBy: nextBeatAt(snap, now),
+  };
   const full = {
     ...common,
     totals: snap.totals,

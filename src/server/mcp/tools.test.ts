@@ -88,19 +88,42 @@ describe("recent_activity", () => {
 });
 
 describe("sync_status", () => {
-  it("is current within 10 minutes of the last heartbeat", () => {
+  it("is current until the next beat Plania promised, plus the grace", () => {
     const r = syncStatusResult(fixtureState, FIXTURE_NOW);
-    expect(r).toMatchObject({ snapshot_at: SNAPSHOT, last_heartbeat_at: SNAPSHOT, minutes_since: 5, current: true, schema_matches: true });
+    expect(r).toMatchObject({
+      snapshot_at: SNAPSHOT,
+      last_heartbeat_at: SNAPSHOT,
+      minutes_since: 5,
+      current: true,
+      schema_matches: true,
+      next_beat_by: "2026-12-14T12:10:00.000Z",
+      // An idle gap (15 min): five minutes of grace.
+      stale_at: "2026-12-14T12:15:00.000Z",
+      stale_after_minutes: 20,
+    });
+    expect(syncStatusResult(fixtureState, new Date("2026-12-14T12:14:59.000Z")).current).toBe(true);
   });
 
-  it("is stale after 10 minutes", () => {
-    const r = syncStatusResult(fixtureState, new Date("2026-12-14T12:05:00.000Z"));
-    expect(r).toMatchObject({ current: false, minutes_since: 10 });
-    expect(r.note).toContain("10 minutos");
+  it("is stale once that time has passed", () => {
+    const r = syncStatusResult(fixtureState, new Date("2026-12-14T12:15:00.000Z"));
+    expect(r).toMatchObject({ current: false, minutes_since: 20 });
+    expect(r.note).toContain("no sincronizó cuando dijo");
+  });
+
+  it("is stale a minute after a missed busy beat", () => {
+    const busy = { ...fixtureState, nextBeatBy: new Date("2026-12-14T11:55:30.000Z") };
+    expect(syncStatusResult(busy, new Date("2026-12-14T11:56:29.000Z")).current).toBe(true);
+    expect(syncStatusResult(busy, new Date("2026-12-14T11:56:30.000Z"))).toMatchObject({ current: false, stale_at: "2026-12-14T11:56:30.000Z" });
+  });
+
+  it("keeps the old 10 minutes for a snapshot without a promise", () => {
+    const old = { ...fixtureState, nextBeatBy: null };
+    expect(syncStatusResult(old, new Date("2026-12-14T12:04:59.000Z")).current).toBe(true);
+    expect(syncStatusResult(old, new Date("2026-12-14T12:05:00.000Z"))).toMatchObject({ current: false, stale_after_minutes: 10, next_beat_by: null });
   });
 
   it("flags a contract version mismatch", () => {
-    expect(syncStatusResult({ ...fixtureState, schemaVersion: 2 }, FIXTURE_NOW)).toMatchObject({ schema_matches: false });
+    expect(syncStatusResult({ ...fixtureState, schemaVersion: 1 }, FIXTURE_NOW)).toMatchObject({ schema_matches: false });
   });
 
   it("handles no sync yet", () => {

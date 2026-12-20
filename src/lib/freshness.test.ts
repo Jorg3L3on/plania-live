@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatWhen, freshness, freshnessLabel, relativeTime, STALE_AFTER_MS } from "./freshness";
+import { formatWhen, freshness, freshnessLabel, MAX_PROMISE_MS, nextBeatAt, relativeTime, STALE_AFTER_MS, staleAt } from "./freshness";
 
 const last = new Date("2026-12-14T15:04:30Z");
 const at = (ms: number) => last.getTime() + ms;
@@ -22,6 +22,35 @@ describe("freshness", () => {
     expect(freshness(last, at(STALE_AFTER_MS - 1)).kind).toBe("fresh");
     expect(freshness(last, at(STALE_AFTER_MS))).toEqual({ kind: "stale", since: last });
     expect(freshness(last, at(3 * 60 * 60_000)).kind).toBe("stale");
+  });
+
+  it("with a busy promise (30 s), turns stale a minute after the promised beat", () => {
+    const due = at(30_000);
+    expect(staleAt(last, due)).toEqual(new Date(at(90_000)));
+    expect(freshness(last, at(89_999), due).kind).toBe("fresh");
+    expect(freshness(last, at(90_000), due)).toEqual({ kind: "stale", since: last });
+  });
+
+  it("with an idle promise (60 min), stays fresh past 10 minutes and turns stale five minutes after the promise", () => {
+    const due = new Date(at(60 * 60_000));
+    expect(freshness(last, at(30 * 60_000), due)).toEqual({ kind: "fresh", minutesAgo: 30 });
+    expect(freshness(last, at(64 * 60_000 + 59_999), due).kind).toBe("fresh");
+    expect(freshness(last, at(65 * 60_000), due.toISOString()).kind).toBe("stale");
+  });
+
+  it("falls back to 10 minutes without a promise, or with one before the sync itself", () => {
+    expect(staleAt(last, null)).toEqual(new Date(at(STALE_AFTER_MS)));
+    expect(staleAt(last, at(-1000))).toEqual(new Date(at(STALE_AFTER_MS)));
+    expect(staleAt(null, at(30_000))).toBeNull();
+  });
+
+  it("stores the promise on Light's clock: the snapshot's own gap, never negative, at most two hours", () => {
+    const now = new Date(at(0));
+    // The Mac's clock runs 3 minutes ahead: only the gap counts.
+    const snap = (gapMs: number) => ({ sent_at: new Date(at(180_000)).toISOString(), next_beat_by: new Date(at(180_000 + gapMs)).toISOString() });
+    expect(nextBeatAt(snap(30_000), now)).toEqual(new Date(at(30_000)));
+    expect(nextBeatAt(snap(-5_000), now)).toEqual(now);
+    expect(nextBeatAt(snap(24 * 3_600_000), now)).toEqual(new Date(at(MAX_PROMISE_MS)));
   });
 
   it("treats a clock slightly behind the server as fresh, not negative", () => {

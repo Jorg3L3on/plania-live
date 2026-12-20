@@ -5,17 +5,23 @@ import { useNow } from "./clock";
 import { usePulse } from "./pulse-store";
 
 /**
- * The header's sync pill: a green light and «Al día · hace 40 s» (on a phone just «40 s»), or after 10 minutes
- * without a sync the red light and «Sin conexión desde las HH:MM». It reads the tab's own pulse, so it stays true
+ * The header's sync pill: a green light and «Al día · hace 40 s» (on a phone just «40 s»), or once the time Plania
+ * promised for its next sync has passed (plus a grace) the red light and «Sin conexión desde las HH:MM». It reads the tab's own pulse, so it stays true
  * between page renders; one ring leaves the light each time a snapshot with changes lands.
  */
-export function SyncStatus({ lastSyncAt }: { lastSyncAt: number | null }) {
+/** The newer of the page's snapshot and the tab's pulse, with the promise that came with it. */
+function latest(lastSyncAt: number | null, dueAt: number | null, pulse: { sync: number | null; due: number | null }) {
+  if ((pulse.sync ?? 0) > (lastSyncAt ?? 0)) return { at: pulse.sync, due: pulse.due };
+  return { at: lastSyncAt, due: dueAt };
+}
+
+export function SyncStatus({ lastSyncAt, dueAt }: { lastSyncAt: number | null; dueAt: number | null }) {
   const now = useNow(5_000);
   const pulse = usePulse();
   if (now === null) return <span className="lt-ctl static cor-clock" aria-hidden />;
 
-  const at = Math.max(lastSyncAt ?? 0, pulse.sync ?? 0) || null;
-  const f = freshness(at === null ? null : new Date(at), now);
+  const { at, due } = latest(lastSyncAt, dueAt, pulse);
+  const f = freshness(at, now, due);
   if (f.kind === "never") return <span className="lt-ctl static cor-clock">Aún no hay foto</span>;
   if (f.kind === "stale") {
     return (
@@ -40,12 +46,12 @@ export function SyncStatus({ lastSyncAt }: { lastSyncAt: number | null }) {
 }
 
 /** The line under the header while the photo is old: since when, and that Light keeps checking. */
-export function StaleBanner({ lastSyncAt }: { lastSyncAt: number | null }) {
+export function StaleBanner({ lastSyncAt, dueAt }: { lastSyncAt: number | null; dueAt: number | null }) {
   const now = useNow(15_000);
   const pulse = usePulse();
-  const at = Math.max(lastSyncAt ?? 0, pulse.sync ?? 0) || null;
+  const { at, due } = latest(lastSyncAt, dueAt, pulse);
   if (now === null || at === null) return null;
-  const f = freshness(new Date(at), now);
+  const f = freshness(at, now, due);
   if (f.kind !== "stale") return null;
   return (
     <div role="status" className="cor-notice lt-banner">

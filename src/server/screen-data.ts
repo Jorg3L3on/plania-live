@@ -68,7 +68,8 @@ export async function getIdeas(project?: string, limit = 50): Promise<IdeaRow[]>
 // add_idea expire IDEAS_TAG. Between those writes a page or a pulse costs no query, so Neon can sleep.
 // `use cache: remote` keeps the entries in the host's shared cache (on Vercel, its runtime cache); with the default
 // in-memory handler a serverless instance would rarely see its own entries again. Locally it is plain memory.
-// The lifetime is a safety net in case a tag expiry is lost: a heartbeat arrives every 5 minutes anyway.
+// The lifetime is a safety net in case a tag expiry is lost: while Plania works a heartbeat arrives every 30 s and
+// expires the tag anyway; while it is idle (up to 60 min between beats) nothing changes for the cache to miss.
 // The MCP door keeps using the uncached functions above (its queries carry free date ranges).
 // ---------------------------------------------------------------------------
 
@@ -122,7 +123,7 @@ export async function readIdeaQuota(): Promise<IdeaQuota> {
 }
 
 /** `dataAt` moves only when a snapshot with changes is stored (a heartbeat leaves the project rows alone). */
-export type PulseRow = { syncAt: number | null; ok: boolean; dataAt: number | null; waiting: number; ideasAt: number | null };
+export type PulseRow = { syncAt: number | null; ok: boolean; dueAt: number | null; dataAt: number | null; waiting: number; ideasAt: number | null };
 
 /** The few numbers the open tab polls for: when the last snapshot landed, what waits, when an idea last changed. */
 export async function readPulse(): Promise<PulseRow> {
@@ -131,7 +132,7 @@ export async function readPulse(): Promise<PulseRow> {
   cacheLife(SNAPSHOT_LIFE);
   const db = getDb();
   const [stateRows, waitingRows, ideaRows] = await runBatch(db, (d) => [
-    d.select({ at: syncState.lastSyncAt, ok: syncState.lastOk }).from(syncState).where(eq(syncState.id, 1)),
+    d.select({ at: syncState.lastSyncAt, ok: syncState.lastOk, due: syncState.nextBeatBy }).from(syncState).where(eq(syncState.id, 1)),
     d
       .select({
         n: sql<number>`coalesce(sum((${projects.data} -> 'te_toca' ->> 'count')::int), 0)::int`,
@@ -144,6 +145,7 @@ export async function readPulse(): Promise<PulseRow> {
   return {
     syncAt: stateRows[0]?.at?.getTime() ?? null,
     ok: stateRows[0]?.ok ?? false,
+    dueAt: stateRows[0]?.due?.getTime() ?? null,
     dataAt: ms(waitingRows[0]?.at),
     waiting: waitingRows[0]?.n ?? 0,
     ideasAt: ms(ideaRows[0]?.at),

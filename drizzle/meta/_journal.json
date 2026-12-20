@@ -43,6 +43,13 @@
       "when": 1797347855276,
       "tag": "0005_auth_passkey_2fa",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797806229008,
+      "tag": "0006_next_beat_by",
+      "breakpoints": true
     }
   ]
 }

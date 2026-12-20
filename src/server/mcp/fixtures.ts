@@ -59,10 +59,12 @@ const micData: ProjectData = projectDataSchema.parse({
 export const fixtureState: SyncStateRow = {
   id: 1,
   lastSyncAt: new Date("2026-12-14T11:55:00.000Z"),
+  // An idle beat: the next sync promised 15 minutes later.
+  nextBeatBy: new Date("2026-12-14T12:10:00.000Z"),
   lastRequestTs: "1797249300000",
   lastOk: true,
   planiaVersion: "0.9.0",
-  schemaVersion: 1,
+  schemaVersion: 2,
   totals: { in_review: 1, open: 2, done: 7 },
   headline: { primary: "Filo espera tu respuesta", waiting: "1 pregunta" },
   counts: { projects: 2, activity: 3 },

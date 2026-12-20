@@ -20,7 +20,7 @@ Toda conexión la abre Plania local hacia Light, nunca al revés (la Mac sigue e
 
 ### Ciclo de sincronización
 
-1. Plania junta cambios 15 s; sin cambios, latido cada 5 min.
+1. Plania junta cambios 15 s; sin cambios, latido cada 30 s mientras trabaja y cada 15, 30 y luego 60 min en reposo. Cada envío dice para cuándo llega el siguiente (`next_beat_by`, contrato v2); Light avisa «sin conexión» cuando esa hora pasa, más un margen (1 min con latido corto, 5 min con largo).
 2. `buildLightSnapshot` lee solo columnas permitidas.
 3. Valida contra el contrato y el escáner de secretos; si falla, no envía nada (Plomería).
 4. `POST /api/sync` firmado con HMAC + hora.

@@ -25,6 +25,12 @@ export type BeatSummary = {
 const DAY_MS = 86_400_000;
 
 /**
+ * The longest gap Plania promises between syncs (idle: 15, 30, then 60 minutes; every 30 s while it works). A stretch
+ * of empty buckets up to this long is Plania resting, not a hole in the beat.
+ */
+export const LONGEST_BEAT_MIN = 60;
+
+/**
  * One tick per bucket over the last 24 h, oldest first, ending with the bucket `now` falls in. A bucket with a refused
  * request is «bad» even if a later request in it went through: the strip is there to show refusals.
  */
@@ -80,7 +86,7 @@ export function beatLine(s: Pick<BeatSummary, "beaten" | "total" | "rejected">):
 
 /** The chart's accessible name: every number the strip shows. */
 export function beatLabel(s: BeatSummary, bucketMin: number): string {
-  const gap = s.longestGapMin >= bucketMin * 3 ? ` El hueco más largo sin sync es de ${s.longestGapMin} min.` : "";
+  const gap = s.longestGapMin > LONGEST_BEAT_MIN ? ` El hueco más largo sin sync es de ${s.longestGapMin} min.` : "";
   const refused = s.rejected === 0 ? "ningún sync rechazado" : s.rejected === 1 ? "1 sync rechazado" : `${s.rejected} syncs rechazados`;
   return `Latido de las últimas 24 horas: ${s.beaten} de ${s.total} franjas de ${bucketMin} minutos con sync, ${refused}.${gap}`;
 }
@@ -212,14 +218,16 @@ export function beatRuns(ticks: Pick<BeatTick, "state">[]): BeatRun[] {
 }
 
 /**
- * The beat in words beside the ring: steady when no stretch of three buckets or more went without a stored sync.
+ * The beat in words beside the ring: steady when no stretch longer than Plania's longest promised gap (an hour, or
+ * two buckets if those are longer) went without a stored sync.
  * «Latido constante» · «Sin rechazos en 24 h».
  */
 export function beatVerdict(
   s: Pick<BeatSummary, "beaten" | "rejected" | "longestGapMin">,
   bucketMin: number,
 ): { title: string; steady: boolean; refused: string } {
-  const steady = s.beaten > 0 && s.longestGapMin < bucketMin * 3;
+  // Idle, Plania syncs up to an hour apart on purpose: only a longer stretch is a hole.
+  const steady = s.beaten > 0 && s.longestGapMin <= Math.max(LONGEST_BEAT_MIN, bucketMin * 2);
   const title = s.beaten === 0 ? "Sin latido en 24 h" : steady ? "Latido constante" : "Latido con huecos";
   const refused =
     s.rejected === 0 ? "Sin rechazos en 24 h" : s.rejected === 1 ? "1 sync rechazado en 24 h" : `${nf.format(s.rejected)} syncs rechazados en 24 h`;

@@ -5,10 +5,11 @@ const at = "2026-12-14T10:42:00.000Z";
 
 function snapshot(): LightSnapshot {
   return {
-    schema_version: 1,
+    schema_version: 2,
     plania_version: "0.9.0",
     heartbeat: false,
     sent_at: at,
+    next_beat_by: at,
     totals: { in_review: 0, open: 89, done: 1989 },
     headline: { primary: "Nadie trabaja ahora.", waiting: "Siete cosas te esperan." },
     projects: [
@@ -77,7 +78,7 @@ describe("lightSnapshotSchema", () => {
   });
 
   it("rejects an unknown schema version", () => {
-    expect(lightSnapshotSchema.safeParse({ ...snapshot(), schema_version: 2 }).success).toBe(false);
+    expect(lightSnapshotSchema.safeParse({ ...snapshot(), schema_version: 3 }).success).toBe(false);
   });
 
   it("rejects PR links outside github.com and over-long lines", () => {

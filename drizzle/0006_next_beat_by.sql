@@ -1,0 +1,1 @@
+ALTER TABLE "sync_state" ADD COLUMN IF NOT EXISTS "next_beat_by" timestamp with time zone;

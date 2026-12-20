@@ -74,6 +74,11 @@ export const syncState = pgTable("sync_state", {
   syncCount: integer("sync_count").notNull().default(0),
   /** Things waiting on the owner in the last stored snapshot: a push goes out only when this rises. */
   waiting: integer("waiting").notNull().default(0),
+  /**
+   * By when the next snapshot should land, on Light's clock: the stored time plus the gap Plania promised
+   * (`next_beat_by` minus `sent_at`, contract v2). Null before the first v2 snapshot.
+   */
+  nextBeatBy: timestamp("next_beat_by", { withTimezone: true }),
 });
 
 // ---------------------------------------------------------------------------
