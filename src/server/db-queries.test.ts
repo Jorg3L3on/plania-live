@@ -31,7 +31,7 @@ const emptyData = {
 function snapshot(over: Partial<LightSnapshot> = {}, slugs = ["filo", "mic"]): LightSnapshot {
   const at = new Date(T0).toISOString();
   return {
-    schema_version: 2,
+    schema_version: 3,
     plania_version: "0.9.0",
     heartbeat: false,
     sent_at: at,
@@ -65,7 +65,7 @@ describe("applySnapshot on Postgres", () => {
     );
     const res = await applySnapshot(db, snapshot({}, ["filo"]), T0 + 1000, new Date(T0 + 1000));
 
-    expect(syncResponseSchema.parse(res.response)).toEqual({ ok: true, schema_version: 2, pending_ideas: [] });
+    expect(syncResponseSchema.parse(res.response)).toEqual({ ok: true, schema_version: 3, pending_ideas: [] });
     expect((await db.select().from(projects)).map((p) => p.slug)).toEqual(["filo"]);
     expect(await db.select().from(activity)).toEqual([]);
     const [state] = await db.select().from(syncState);

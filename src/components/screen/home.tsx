@@ -1,10 +1,10 @@
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { IDEA_STAGE_SHORT, pagerMarks, runsOverflow } from "@/lib/corriente-view";
+import { IDEA_STAGE_SHORT, runsOverflow } from "@/lib/corriente-view";
 import { IDEA_STAGE_LABELS, RAIL_LABELS, TE_TOCA_VERBS } from "@/lib/rail";
-import { funnelOf, type ProjectLike, type Run, type Stuck, type Waiting } from "@/lib/insight";
-import { CheckIcon } from "./icons";
-import { Elapsed, LocalTime, TodayLabel } from "./local-time";
+import { funnelOf, groupWaiting, type ProjectLike, type Run, type Stuck, type Waiting } from "@/lib/insight";
+import { AskIcon, CheckIcon, HandIcon, PlanIcon, ShipIcon } from "./icons";
+import { Elapsed, LocalTime, ShortAge, TodayLabel } from "./local-time";
 
 const nf = new Intl.NumberFormat("es");
 const i = (n: number) => ({ "--i": n }) as CSSProperties;
@@ -20,15 +20,43 @@ export function Total({ label, value, order, children }: { label: string; value:
   );
 }
 
+type Kind = Waiting["kind"];
+const KIND_ICON: Record<Kind, (p: { size?: number; className?: string }) => ReactNode> = {
+  question: AskIcon,
+  plan: PlanIcon,
+  delivery: ShipIcon,
+  step: HandIcon,
+};
+const KIND_ORDER: Kind[] = ["delivery", "step", "question", "plan"];
+/** «Qué haces», in a whole phrase. */
+const KIND_TASK: Record<Kind, string> = {
+  question: "Responder una pregunta",
+  plan: "Aprobar un plan",
+  delivery: "Aceptar una entrega",
+  step: "Hacerlo tú, a mano",
+};
+/** How many rows a project shows under «Después» before «y N más». */
+const ROWS_PER_PROJECT = 4;
+/** A title longer than this is set smaller: Plania's titles can be a whole note. */
+const LONG_TITLE = 70;
+
+export function KindIcon({ kind, size = 16 }: { kind: Kind; size?: number }) {
+  const Glyph = KIND_ICON[kind];
+  return <Glyph size={size} className="lt-kind" />;
+}
+
+const things = (n: number) => (n === 1 ? "1 cosa" : `${n} cosas`);
+/** What to call a waiting thing: its work's name when Plania sends it (v3), else its own title. */
+const headOf = (w: Waiting) => w.about ?? w.title;
+
 /**
- * The hero. When something waits on the owner: the first «Te toca» in full (what, where), the rest as short lines,
- * the way to its project and the reminder that it is answered in Plania. When nothing does: the snapshot's headline
- * and a calm line. Light never answers anything itself.
+ * The hero. When something waits on the owner: the first «Te toca» in full (what, where, what you do), and a button
+ * that says where it goes. The rest waits below, by project (`WaitingList`). When nothing does: the snapshot's
+ * headline and a calm line. Light never answers anything itself.
  */
 export function TocaHero({
   items,
   count,
-  more,
   headline,
 }: {
   items: Waiting[];
@@ -36,7 +64,7 @@ export function TocaHero({
   more: number;
   headline: { primary: string; waiting: string } | null;
 }) {
-  const [first, ...rest] = items;
+  const first = items[0];
   if (count === 0 || !first) {
     return (
       <section className="lt-glass lt-toca calm lt-rise" style={i(1)} aria-labelledby="toca-h">
@@ -60,76 +88,149 @@ export function TocaHero({
       </section>
     );
   }
-  const next = rest.find((w) => w.slug !== first.slug) ?? rest[0];
+  const projects = new Set(items.map((w) => w.slug)).size;
+  const here = items.filter((w) => w.slug === first.slug).length;
+  const after = count - 1;
   return (
     <section className="lt-glass lt-toca lt-rise" style={i(1)} aria-labelledby="toca-h">
       <div className="lt-toca-head">
         <span className="cor-label amber lt-toca-label">
           <span aria-hidden className="cor-you" />
           <span>
-            Te toca · 1 de {count}
-            <span className="lt-desk"> · {TE_TOCA_VERBS[first.kind]}</span>
+            Te toca · {things(count)}
+            {projects > 1 && ` en ${projects} proyectos`}
           </span>
         </span>
-        <span className="cor-label lt-desk">
-          {first.project} · etapa {RAIL_LABELS[first.column]}
+        {headline?.primary && <span className="cor-label lt-desk">{headline.primary}</span>}
+      </div>
+      <div className="lt-toca-where">
+        <span className="lt-toca-chip">{first.project}</span>
+        {first.key && <span className="cor-key">{first.key}</span>}
+        <span className="lt-toca-kind">
+          <KindIcon kind={first.kind} />
+          Etapa {RAIL_LABELS[first.column]}
         </span>
       </div>
-      <h1 id="toca-h" className="lt-toca-title">
-        {first.title}
+      <h1 id="toca-h" className={`lt-toca-title${headOf(first).length > LONG_TITLE ? " long" : ""}`}>
+        {headOf(first)}
       </h1>
-      <p className="lt-cap lt-phone">
-        {TE_TOCA_VERBS[first.kind]} · {first.project} · etapa {RAIL_LABELS[first.column]}
-      </p>
-      {headline?.primary && <p className="lt-toca-text lt-desk">{headline.primary}</p>}
-      {(rest.length > 0 || more > 0) && (
-        <ul className="lt-toca-rest lt-desk">
-          {rest.map((w, n) => (
-            <li key={n}>
-              <Link href={`/p/${w.slug}#te-toca`} data-row>
-                <span aria-hidden className="cor-you flat" />
-                <span className="lt-mono lt-toca-verb">{TE_TOCA_VERBS[w.kind]}</span>
-                <span className="cor-body cor-ellipsis">
-                  «{w.title}» · {w.project}
-                </span>
-              </Link>
-            </li>
-          ))}
-          {more > 0 && (
-            <li className="lt-toca-more">
-              <span aria-hidden className="cor-dot" />
-              <span className="cor-body">y {more} más que Plania no detalla</span>
-            </li>
-          )}
-        </ul>
-      )}
+      {first.about && <p className="lt-toca-text lt-toca-said">{first.title}</p>}
+      <dl className="lt-toca-facts">
+        <div>
+          <dt className="cor-label">Qué haces</dt>
+          <dd>{KIND_TASK[first.kind]}</dd>
+        </div>
+        <div>
+          <dt className="cor-label">Dónde</dt>
+          <dd>Plania › {first.project}</dd>
+        </div>
+        <div>
+          <dt className="cor-label">En {first.project}</dt>
+          <dd>{here === 1 ? "Solo esto" : `${things(here)} te esperan`}</dd>
+        </div>
+        {first.since && (
+          <div className="wait">
+            <dt className="cor-label">Esperando</dt>
+            <dd>
+              <ShortAge iso={first.since} />
+            </dd>
+          </div>
+        )}
+      </dl>
       <div className="lt-toca-foot">
         <div className="lt-toca-go">
           <Link href={`/p/${first.slug}#te-toca`} className="cor-btn primary" data-row>
-            Ver el proyecto <span aria-hidden>→</span>
+            Abrir {first.project} <span aria-hidden>→</span>
           </Link>
-          <span className="lt-cap">Se responde en Plania. Light solo avisa.</span>
+          <span className="lt-cap">Se responde en Plania, en tu Mac. Light solo avisa.</span>
         </div>
-        {next && (
-          <Link href={`/p/${next.slug}#te-toca`} className="lt-toca-next lt-desk">
-            Siguiente · {next.project} →
-          </Link>
+        {after > 0 && (
+          <a href="#despues" className="lt-toca-next lt-desk">
+            Después: {after} más ↓
+          </a>
         )}
       </div>
     </section>
   );
 }
 
-/** Marks under the hero when several things wait: the first one wide and amber. Decoration; the count is in the label. */
-export function Pager({ count }: { count: number }) {
-  const marks = pagerMarks(count);
-  if (marks === 0) return null;
+/**
+ * Everything that waits after the hero's first thing, by project: a header that opens the project, one row per
+ * thing with what the owner does, and what Plania counted but did not list.
+ */
+export function WaitingList({ items, more }: { items: Waiting[]; more: number }) {
+  const rest = items.slice(1);
+  if (rest.length === 0 && more === 0) return null;
+  const groups = groupWaiting(rest);
+  const kinds = KIND_ORDER.filter((k) => rest.some((w) => w.kind === k));
   return (
-    <div className="lt-pager" aria-hidden>
-      {Array.from({ length: marks }, (_, n) => (
-        <span key={n} className={n === 0 ? "on" : undefined} />
-      ))}
-    </div>
+    <section id="despues" className="lt-wait lt-rise" style={i(2)} aria-labelledby="despues-h">
+      <h2 id="despues-h" className="cor-label">
+        Después
+      </h2>
+      {groups.map((g) => {
+        const shown = g.items.slice(0, ROWS_PER_PROJECT);
+        const hidden = g.items.length - shown.length;
+        const same = g.slug === items[0]?.slug;
+        return (
+          <div key={g.slug} className="lt-glass flat lt-wait-group">
+            <div className="lt-wait-head">
+              <span className="lt-wait-name">
+                <span className="lt-toca-chip">{g.project}</span>
+                <span className="lt-cap">{same ? `${things(g.items.length)} más aquí` : things(g.items.length)}</span>
+              </span>
+              <Link href={`/p/${g.slug}#te-toca`} className="lt-wait-open">
+                Abrir {g.project} <span aria-hidden>→</span>
+              </Link>
+            </div>
+            <ul>
+              {shown.map((w, n) => (
+                <li key={n}>
+                  <Link href={`/p/${w.slug}#te-toca`} className="lt-wait-row" data-row>
+                    <KindIcon kind={w.kind} size={18} />
+                    <span className="lt-wait-text">
+                      <span className="lt-wait-title">{headOf(w)}</span>
+                      {w.about && <span className="lt-wait-said">{w.title}</span>}
+                      <span className="lt-cap">
+                        {TE_TOCA_VERBS[w.kind]}
+                        {w.key && ` · ${w.key}`}
+                        {w.since ? (
+                          <>
+                            {" · "}
+                            <ShortAge iso={w.since} />
+                          </>
+                        ) : (
+                          ` · etapa ${RAIL_LABELS[w.column]}`
+                        )}
+                      </span>
+                    </span>
+                    <span aria-hidden className="lt-wait-go">
+                      ›
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {hidden > 0 && (
+              <Link href={`/p/${g.slug}#te-toca`} className="lt-cap lt-wait-hidden">
+                y {hidden} más en {g.project} →
+              </Link>
+            )}
+          </div>
+        );
+      })}
+      {more > 0 && <p className="lt-cap lt-wait-hidden">y {more} más que Plania no detalla</p>}
+      {kinds.length > 1 && (
+        <p className="lt-wait-legend lt-desk" aria-hidden>
+          {kinds.map((k) => (
+            <span key={k}>
+              <KindIcon kind={k} size={14} />
+              {TE_TOCA_VERBS[k]}
+            </span>
+          ))}
+        </p>
+      )}
+    </section>
   );
 }
 

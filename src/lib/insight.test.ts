@@ -17,6 +17,7 @@ import {
   stuckOf,
   todayCount,
   toneOf,
+  groupWaiting,
   waitingAcross,
   type ProjectLike,
 } from "./insight";
@@ -42,11 +43,11 @@ function project(slug: string, over: Partial<ProjectLike> = {}, d: Partial<Proje
 }
 const line = (kind: string, text: string, msAgo: number, slug = "a") => ({ projectSlug: slug, at: new Date(NOW - msAgo), kind, line: text });
 
-const waits = project("waits", {}, { te_toca: { count: 2, items: [{ kind: "question", title: "¿Qué color?", column: "review" }] } });
+const waits = project("waits", {}, { te_toca: { count: 2, items: [{ kind: "question", title: "¿Qué color?", column: "review", key: null, since: null, about: null }] } });
 const live = project("live", {}, { running: [{ agent: "Dev", role: "dev", task_key: "FIL-57", since: iso(40 * 60_000) }] });
 const still = project("still", { changedAt: new Date(NOW - 2 * HOUR) });
 const stillNewer = project("newer", { changedAt: new Date(NOW - 60_000) });
-const paused = project("paused", { paused: true }, { te_toca: { count: 1, items: [{ kind: "plan", title: "Plan", column: "plan" }] } });
+const paused = project("paused", { paused: true }, { te_toca: { count: 1, items: [{ kind: "plan", title: "Plan", column: "plan", key: null, since: null, about: null }] } });
 
 describe("attention order", () => {
   it("ranks waiting, live, still, paused", () => {
@@ -70,11 +71,33 @@ describe("waitingAcross", () => {
     const w = waitingAcross([paused, waits]);
     expect(w.count).toBe(3);
     expect(w.items.map((i) => i.title)).toEqual(["¿Qué color?", "Plan"]);
-    expect(w.items[0]).toMatchObject({ slug: "waits", project: "WAITS", kind: "question", column: "review" });
+    expect(w.items[0]).toMatchObject({ slug: "waits", project: "WAITS", kind: "question", column: "review", key: null, since: null, about: null });
     expect(w.more).toBe(1);
   });
   it("is empty when nothing waits", () => {
     expect(waitingAcross([live, still])).toEqual({ items: [], count: 0, more: 0 });
+  });
+});
+
+describe("groupWaiting", () => {
+  const w = (slug: string, title: string) => ({
+    slug,
+    project: slug.toUpperCase(),
+    kind: "step" as const,
+    title,
+    column: "review" as const,
+    key: null,
+    since: null,
+    about: null,
+  });
+  it("keeps each project where its first item stood and its items in order", () => {
+    const groups = groupWaiting([w("zig", "a"), w("pla", "b"), w("zig", "c"), w("pla", "d")]);
+    expect(groups.map((g) => g.slug)).toEqual(["zig", "pla"]);
+    expect(groups[0]).toMatchObject({ project: "ZIG", items: [{ title: "a" }, { title: "c" }] });
+    expect(groups[1].items.map((i) => i.title)).toEqual(["b", "d"]);
+  });
+  it("is empty for no items", () => {
+    expect(groupWaiting([])).toEqual([]);
   });
 });
 

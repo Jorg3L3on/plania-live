@@ -35,7 +35,7 @@ describe("orbitMapOf", () => {
       initiative("PL-37", "Modo día", "shipping"),
     ],
     running: [{ agent: "Ada", role: "Constructora", task_key: "PL-40-2", since: "2026-12-15T11:00:00Z" }],
-    te_toca: { count: 1, items: [{ title: "Aprobar el plan del panel de órbitas", kind: "plan", column: "plan" }] },
+    te_toca: { count: 1, items: [{ title: "Aprobar el plan del panel de órbitas", kind: "plan", column: "plan", key: null, since: null, about: null }] },
   });
 
   it("puts each initiative on the ring of its phase, marked by what happens to it", () => {
@@ -72,7 +72,7 @@ describe("orbitMapOf", () => {
   it("a crowded ring folds the rest into one «+N», keeping what waits on the owner", () => {
     const crowded = data({
       initiatives: Array.from({ length: 8 }, (_, n) => initiative(`C-${n}`, `Publica ${n}`, "shipping")),
-      te_toca: { count: 1, items: [{ title: "Revisar publica 7", kind: "plan", column: "review" }] },
+      te_toca: { count: 1, items: [{ title: "Revisar publica 7", kind: "plan", column: "review", key: null, since: null, about: null }] },
     });
     const m = orbitMapOf(crowded, { paused: false });
     const more = m.bodies.find((b) => b.mark === "more")!;

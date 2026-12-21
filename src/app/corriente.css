@@ -75,20 +75,43 @@
 .lt-toca-label { display: inline-flex; align-items: center; gap: 10px; }
 .lt-toca-title { margin: 0; font-size: 34px; line-height: 1.15; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: anywhere; }
 .lt-toca-text { margin: 0; max-width: 60ch; font-size: 15px; color: var(--t2); }
-.lt-toca-rest { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 8px; padding: 0; list-style: none; font-size: 13.5px; }
-.lt-toca-rest a, .lt-toca-more { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.lt-toca-rest .cor-you, .lt-toca-rest .cor-dot { width: 8px; height: 8px; }
-.lt-toca-verb { flex: none; font-weight: 500; }
-.lt-toca-rest a:hover .lt-toca-verb { color: var(--amber); }
 .lt-toca-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
 .lt-toca-go { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
 .lt-toca-next { display: inline-flex; align-items: center; min-height: 44px; font-size: 13px; font-weight: 500; color: var(--acc); }
 .lt-toca-next:hover { text-decoration: underline; text-underline-offset: 3px; }
 
-/* the pager under the hero: the first mark wide and amber */
-.lt-pager { display: flex; align-items: center; justify-content: center; gap: 8px; }
-.lt-pager > span { width: 5px; height: 5px; border-radius: 50%; background: var(--t3); }
-.lt-pager > span.on { width: 18px; border-radius: 3px; background: var(--amberfill); }
+.lt-toca-title.long { font-size: 26px; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.lt-toca-said { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+.lt-toca-facts > .wait { background: var(--amberbg); border-color: var(--amberbg); }
+.lt-toca-facts > .wait dt { color: var(--amber); }
+.lt-toca-where { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.lt-toca-chip { flex: none; display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 999px; background: var(--accbg); color: var(--acc); font-size: 13px; font-weight: 600; line-height: 1.3; }
+.lt-toca-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--t2); }
+.lt-kind { flex: none; color: var(--amber); }
+.lt-toca-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 2px 0; }
+.lt-toca-facts > div { min-width: 0; padding: 12px 14px; border-radius: var(--r-field); background: var(--glass); border: 1px solid var(--line); }
+.lt-toca-facts dd { margin: 4px 0 0; font-size: 14.5px; font-weight: 600; color: var(--t1); overflow-wrap: anywhere; }
+
+/* «Después»: what waits after the hero's first thing, one glass card per project */
+.lt-wait { display: flex; flex-direction: column; gap: 10px; }
+.lt-wait-group { display: flex; flex-direction: column; padding: 6px 12px 8px; }
+.lt-wait-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.lt-wait-name { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.lt-wait-open { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13px; font-weight: 500; color: var(--acc); }
+.lt-wait-open:hover { text-decoration: underline; text-underline-offset: 3px; }
+.lt-wait-group ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.lt-wait-group li + li { border-top: 1px solid var(--line); }
+.lt-wait-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) 12px; align-items: center; gap: 12px; min-height: 56px; padding: 10px 8px; border-radius: 14px; transition: background var(--lt-fast); }
+.lt-wait-row:hover { background: var(--glass); }
+.lt-wait-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.lt-wait-title { font-size: 14.5px; font-weight: 600; color: var(--t1); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.lt-wait-said { font-size: 13px; color: var(--t2); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
+.lt-wait-go { font-size: 18px; color: var(--t3); }
+.lt-wait-row:hover .lt-wait-go { color: var(--acc); }
+.lt-wait-hidden { display: inline-flex; align-items: center; min-height: 36px; padding: 0 8px; }
+a.lt-wait-hidden { color: var(--acc); }
+.lt-wait-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0 6px; font-size: 12px; color: var(--t3); }
+.lt-wait-legend > span { display: inline-flex; align-items: center; gap: 6px; }
 
 /* ---------------------------------------------------------------------------------------------------------------
    Centre: the stream. A header row, then one lane per project: name | seven-stage track | 24 h sparkline.
@@ -200,6 +223,10 @@ html[data-stale] .lt-dim .cor-flow::after, html[data-stale] .lt-dim .cor-spark {
 
   .lt-toca { gap: 10px; padding: 22px; }
   .lt-toca-title { font-size: 24px; line-height: 1.2; }
+  .lt-toca-title.long { font-size: 20px; }
+  .lt-toca-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lt-toca-facts > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .lt-wait-group { padding: 4px 8px 6px; }
   .lt-toca-foot, .lt-toca-go { flex-direction: column; align-items: stretch; gap: 10px; }
   .lt-toca-go { margin-top: 6px; }
   .lt-toca-go > .cor-btn { width: 100%; }

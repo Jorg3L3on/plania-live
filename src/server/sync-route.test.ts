@@ -45,7 +45,7 @@ function project(slug: string, title = slug.toUpperCase(), teToca: TeToca = { co
 function snapshot(over: Partial<LightSnapshot> = {}): LightSnapshot {
   const at = new Date(T0).toISOString();
   return {
-    schema_version: 2,
+    schema_version: 3,
     plania_version: "0.9.0",
     heartbeat: false,
     sent_at: at,
@@ -196,12 +196,12 @@ describe("heartbeat fast path", () => {
   it("still applies idea updates and hands back pending ideas on the fast path", async () => {
     await applySnapshot(db, snapshot(), T0, new Date(T0));
     const res = await applySnapshot(db, snapshot({ heartbeat: true }), T0 + 1000, new Date(T0 + 1000));
-    expect(res).toMatchObject({ fastPath: true, response: { ok: true, schema_version: 2, pending_ideas: [] } });
+    expect(res).toMatchObject({ fastPath: true, response: { ok: true, schema_version: 3, pending_ideas: [] } });
   });
 });
 
 describe("waiting push", () => {
-  const q = (title: string) => ({ kind: "question" as const, title, column: RAIL_COLUMNS[0] });
+  const q = (title: string) => ({ kind: "question" as const, title, column: RAIL_COLUMNS[0], key: null, since: null, about: null });
 
   it("asks for a push only when the total rises, naming the first new item, and stores the total", async () => {
     const first = await applySnapshot(
@@ -210,7 +210,7 @@ describe("waiting push", () => {
       T0,
       new Date(T0),
     );
-    expect(first.push).toEqual({ count: 1, item: { projectSlug: "filo", projectTitle: "Filo", kind: "question", title: "¿EPUB?" } });
+    expect(first.push).toEqual({ count: 1, item: { projectSlug: "filo", projectTitle: "Filo", kind: "question", title: "¿EPUB?", about: null } });
 
     const same = await applySnapshot(
       db,

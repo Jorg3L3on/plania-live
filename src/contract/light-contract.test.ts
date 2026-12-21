@@ -5,7 +5,7 @@ const at = "2026-12-14T10:42:00.000Z";
 
 function snapshot(): LightSnapshot {
   return {
-    schema_version: 2,
+    schema_version: 3,
     plania_version: "0.9.0",
     heartbeat: false,
     sent_at: at,
@@ -32,7 +32,7 @@ function snapshot(): LightSnapshot {
           ],
           ideas: [{ key: "FIL-60", title: "Dark mode", stage: "idea", from_light: true, updated_at: at }],
           running: [],
-          te_toca: { count: 1, items: [{ kind: "question", title: "¿Qué color?", column: "review" }] },
+          te_toca: { count: 1, items: [{ kind: "question", title: "¿Qué color?", column: "review", key: null, since: null, about: null }] },
           rail: {
             columns: Object.fromEntries(RAIL_COLUMNS.map((c) => [c, { count: 0, in_progress: false }])) as never,
             next_key: "FIL-57",
@@ -69,7 +69,7 @@ describe("lightSnapshotSchema", () => {
     s.projects[0].data.initiatives[0].key = "FIL-I3";
     s.projects[0].data.running = [{ agent: "Dev", role: "dev", task_key: "FIL-I3-2", since: at }];
     s.projects[0].data.ideas[0].key = "FIL-IDEA4";
-    s.projects[0].data.te_toca.items.push({ kind: "step", title: "Conecta Vercel", column: "build" });
+    s.projects[0].data.te_toca.items.push({ kind: "step", title: "Conecta Vercel", column: "build", key: null, since: null, about: null });
     expect(lightSnapshotSchema.safeParse(s).success).toBe(true);
 
     const bad = snapshot();
@@ -78,7 +78,8 @@ describe("lightSnapshotSchema", () => {
   });
 
   it("rejects an unknown schema version", () => {
-    expect(lightSnapshotSchema.safeParse({ ...snapshot(), schema_version: 3 }).success).toBe(false);
+    expect(lightSnapshotSchema.safeParse({ ...snapshot(), schema_version: 2 }).success).toBe(false);
+    expect(lightSnapshotSchema.safeParse({ ...snapshot(), schema_version: 4 }).success).toBe(false);
   });
 
   it("rejects PR links outside github.com and over-long lines", () => {

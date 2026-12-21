@@ -44,7 +44,7 @@ const filData: ProjectData = projectDataSchema.parse({
     { key: "FIL-61", title: "Plantillas", stage: "design", from_light: false, updated_at: "2026-12-13T10:00:00.000Z" },
   ],
   running: [{ agent: "Builder", role: "build", task_key: "FIL-58", since: "2026-12-14T11:00:00.000Z" }],
-  te_toca: { count: 1, items: [{ kind: "question", title: "¿PDF A4 o carta?", column: "build" }] },
+  te_toca: { count: 1, items: [{ kind: "question", title: "¿PDF A4 o carta?", column: "build", key: "FIL-I3", since: "2026-12-15T10:00:00.000Z", about: "Exportar a PDF" }] },
   rail: { columns: { ...emptyRail, build: { count: 1, in_progress: true } }, next_key: "FIL-58", paused: false },
 });
 
@@ -64,7 +64,7 @@ export const fixtureState: SyncStateRow = {
   lastRequestTs: "1797249300000",
   lastOk: true,
   planiaVersion: "0.9.0",
-  schemaVersion: 2,
+  schemaVersion: 3,
   totals: { in_review: 1, open: 2, done: 7 },
   headline: { primary: "Filo espera tu respuesta", waiting: "1 pregunta" },
   counts: { projects: 2, activity: 3 },

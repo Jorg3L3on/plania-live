@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clockDate, pagerMarks, photoAge, ringOf, runsOverflow, stripOf, tickOf } from "./corriente-view";
+import { clockDate, photoAge, ringOf, runsOverflow, stripOf, tickOf } from "./corriente-view";
 
 describe("ringOf", () => {
   it("counts every event and arcs over the share of hours that had any", () => {
@@ -50,15 +50,6 @@ describe("tickOf", () => {
     expect(tickOf({ count: 1, agent: {}, you: [] })).toBe("on");
     expect(tickOf({ count: 3, agent: null, you: [] })).toBe("dim");
     expect(tickOf({ count: 0, agent: null, you: [] })).toBe("");
-  });
-});
-
-describe("pagerMarks", () => {
-  it("shows no pager for one thing and caps the marks", () => {
-    expect(pagerMarks(0)).toBe(0);
-    expect(pagerMarks(1)).toBe(0);
-    expect(pagerMarks(2)).toBe(2);
-    expect(pagerMarks(40)).toBe(6);
   });
 });
 

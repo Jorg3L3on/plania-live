@@ -64,13 +64,14 @@ export const PUSH_VERBS: Record<TeTocaKind, string> = {
   question: "Responder",
   plan: "Aprobar plan",
   delivery: "Aceptar",
-  step: "Hacer un paso",
+  step: "Hacer a mano",
 };
 
 /** What a stored snapshot hands to the push: the new total and the first thing that started waiting. */
 export type WaitingPush = {
   count: number;
-  item: { projectSlug: string; projectTitle: string; kind: TeTocaKind; title: string } | null;
+  /** about: what the work is called (contract v3), when Plania says. */
+  item: { projectSlug: string; projectTitle: string; kind: TeTocaKind; title: string; about: string | null } | null;
 };
 
 export type PushPayload = { title: string; body: string; url: string; count: number };
@@ -93,27 +94,31 @@ export function firstNewWaiting(
   for (const p of projects) {
     const old = new Set((before.get(p.slug)?.items ?? []).map(key));
     const fresh = p.data.te_toca.items.find((i) => !old.has(key(i)));
-    if (fresh) return { projectSlug: p.slug, projectTitle: p.title, kind: fresh.kind, title: fresh.title };
+    if (fresh) return { projectSlug: p.slug, projectTitle: p.title, kind: fresh.kind, title: fresh.title, about: fresh.about ?? null };
   }
   for (const p of projects) {
     const first = p.data.te_toca.items[0];
     if (first && p.data.te_toca.count > (before.get(p.slug)?.count ?? 0)) {
-      return { projectSlug: p.slug, projectTitle: p.title, kind: first.kind, title: first.title };
+      return { projectSlug: p.slug, projectTitle: p.title, kind: first.kind, title: first.title, about: first.about ?? null };
     }
   }
   return null;
 }
 
-/** Exactly `{ title, body, url, count }`. A discreet device learns only that something waits. */
+/**
+ * Exactly `{ title, body, url, count }`: where it waits and how many more, what the owner does, and a link to that
+ * project's «Te toca». A discreet device learns only that something waits.
+ */
 export function buildPushPayload(discreet: boolean, push: WaitingPush): PushPayload {
   if (discreet || !push.item) {
     return { title: "Algo te espera", body: "Abre Light para verlo.", url: "/", count: push.count };
   }
   const { item } = push;
+  const others = push.count - 1;
   return {
-    title: `${item.projectTitle} te espera`,
-    body: `${PUSH_VERBS[item.kind]}: ${item.title}`,
-    url: `/p/${item.projectSlug}`,
+    title: others > 0 ? `Te toca en ${item.projectTitle} y ${others} más` : `Te toca en ${item.projectTitle}`,
+    body: `${PUSH_VERBS[item.kind]}: ${item.about ?? item.title}`,
+    url: `/p/${item.projectSlug}#te-toca`,
     count: push.count,
   };
 }
