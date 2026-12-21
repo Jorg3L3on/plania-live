@@ -47,9 +47,12 @@ export function NowPanel({ data, paused }: { data: ProjectData; paused: boolean 
           </h2>
           {te_toca.items.map((t, n) => (
             <div key={n} className={n > 0 ? "lt-ptoca-more" : "lt-ptoca-one"}>
-              <p className={n === 0 ? "lt-ptoca-title" : "lt-ptoca-next"}>{t.title}</p>
+              {/* A project stored before contract v3 has no about or key. */}
+              <p className={n === 0 ? "lt-ptoca-title" : "lt-ptoca-next"}>{t.about ?? t.title}</p>
+              {t.about && <p className="lt-ptoca-said">{t.title}</p>}
               <span className="lt-cap">
-                {TE_TOCA_VERBS[t.kind]} · etapa {RAIL_LABELS[t.column]}
+                {TE_TOCA_VERBS[t.kind]}
+                {t.key && ` · ${t.key}`} · etapa {RAIL_LABELS[t.column]}
               </span>
             </div>
           ))}

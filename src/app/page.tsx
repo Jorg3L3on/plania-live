@@ -3,7 +3,7 @@ import { Suspense, ViewTransition } from "react";
 import { NoAccess } from "@/components/auth/no-access";
 import { ActivityFeed } from "@/components/screen/activity-feed";
 import { Briefing, HomeClock, PulseRing, PulseStrip, TodayDelta, type Fact } from "@/components/screen/hero-facts";
-import { IdeasOnTheWay, Pager, Runs, StuckList, TocaHero, Total } from "@/components/screen/home";
+import { IdeasOnTheWay, Runs, StuckList, TocaHero, Total, WaitingList } from "@/components/screen/home";
 import { IdeaBar } from "@/components/screen/idea-bar";
 import { EmptyState, UpdateNotice } from "@/components/screen/notices";
 import { Shell, waitingOf } from "@/components/screen/shell";
@@ -61,7 +61,7 @@ async function HomeContent() {
           <div className="lt-home">
             <main className="lt-home-main">
               <TocaHero {...waiting} headline={state?.headline ?? null} />
-              <Pager count={waiting.count} />
+              <WaitingList items={waiting.items} more={waiting.more} />
               <div className="lt-phone">
                 <Runs runs={runs} compact />
               </div>

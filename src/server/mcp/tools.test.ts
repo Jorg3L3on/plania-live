@@ -57,6 +57,14 @@ describe("get_project", () => {
     expect(r.project.initiatives).toHaveLength(2);
     expect(r.project.running).toEqual([{ agent: "Builder", role: "build", task_key: "FIL-58", since: "2026-12-14T11:00:00.000Z" }]);
     expect(r.project.te_toca.count).toBe(1);
+    expect(r.project.te_toca.items[0]).toMatchObject({ key: "FIL-I3", about: "Exportar a PDF" });
+  });
+
+  it("reads a project stored before contract v3 with key, since and about unknown", () => {
+    const p = fixtureProjects[0];
+    const old = { kind: "question", title: "¿PDF A4 o carta?", column: "build" } as (typeof p.data.te_toca.items)[number];
+    const r = getProjectResult(fixtureState, { ...p, data: { ...p.data, te_toca: { count: 1, items: [old] } } });
+    expect(r.project.te_toca.items).toEqual([{ kind: "question", title: "¿PDF A4 o carta?", column: "build", key: null, since: null, about: null }]);
   });
 });
 

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { ProjectRow, PulseRow } from "@/server/screen-data";
 import { SignOutButton } from "@/components/auth/sign-out-button";
+import { sortByAttention } from "@/lib/insight";
 import { LivePulse } from "./live-pulse";
 import { Palette, PaletteButton } from "./palette";
 import { StaleBanner, SyncStatus } from "./sync-status";
@@ -87,9 +88,9 @@ export function Shell({
   );
 }
 
-/** What waits on the owner across projects, and the page of the first project where something does. */
+/** What waits on the owner across projects, and the page of the project the «Te toca» card shows first. */
 export function waitingOf(projects: ProjectRow[]): { count: number; href: string } | null {
-  const first = projects.find((p) => p.data.te_toca.count > 0);
+  const first = sortByAttention(projects).find((p) => p.data.te_toca.count > 0);
   if (!first) return null;
   return { count: projects.reduce((n, p) => n + p.data.te_toca.count, 0), href: `/p/${first.slug}#te-toca` };
 }

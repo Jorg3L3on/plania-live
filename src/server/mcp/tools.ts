@@ -83,7 +83,11 @@ export function getProjectResult(state: SyncStateRow | null, p: ProjectRow) {
       changed_at: iso(p.changedAt),
       snapshot_at: iso(p.snapshotAt),
       next_key: data.rail.next_key,
-      te_toca: data.te_toca,
+      // A project stored before contract v3 has none of key, since or about: they read as unknown.
+      te_toca: {
+        count: data.te_toca.count,
+        items: data.te_toca.items.map((t) => ({ ...t, key: t.key ?? null, since: t.since ?? null, about: t.about ?? null })),
+      },
       running: data.running,
       open_prs: data.initiatives
         .filter((i) => i.pr && (i.pr.state === "open" || i.pr.state === "draft"))

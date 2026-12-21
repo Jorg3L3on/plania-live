@@ -68,7 +68,7 @@ describe("pushConfig", () => {
   });
 });
 
-const PUSH: WaitingPush = { count: 3, item: { projectSlug: "filo", projectTitle: "Filo", kind: "plan", title: "Exportar a EPUB" } };
+const PUSH: WaitingPush = { count: 3, item: { projectSlug: "filo", projectTitle: "Filo", kind: "plan", title: "Exportar a EPUB", about: null } };
 
 describe("buildPushPayload", () => {
   it("says only that something waits on a discreet device", () => {
@@ -76,9 +76,18 @@ describe("buildPushPayload", () => {
   });
 
   it("names the project, the verb and the item otherwise", () => {
-    expect(buildPushPayload(false, PUSH)).toEqual({ title: "Filo te espera", body: "Aprobar plan: Exportar a EPUB", url: "/p/filo", count: 3 });
+    expect(buildPushPayload(false, PUSH)).toEqual({
+      title: "Te toca en Filo y 2 más",
+      body: "Aprobar plan: Exportar a EPUB",
+      url: "/p/filo#te-toca",
+      count: 3,
+    });
+    expect(buildPushPayload(false, { ...PUSH, count: 1 }).title).toBe("Te toca en Filo");
+    // v3: a step's title is the agent's instruction; the push names the work instead.
+    const step = { ...PUSH.item!, kind: "step" as const, title: "add NumberOfFiles 8192 to the plist", about: "Límites de archivos de Plania" };
+    expect(buildPushPayload(false, { ...PUSH, item: step }).body).toBe("Hacer a mano: Límites de archivos de Plania");
     const verbs = (["question", "delivery", "step"] as const).map((kind) => buildPushPayload(false, { ...PUSH, item: { ...PUSH.item!, kind } }).body);
-    expect(verbs).toEqual(["Responder: Exportar a EPUB", "Aceptar: Exportar a EPUB", "Hacer un paso: Exportar a EPUB"]);
+    expect(verbs).toEqual(["Responder: Exportar a EPUB", "Aceptar: Exportar a EPUB", "Hacer a mano: Exportar a EPUB"]);
   });
 });
 
@@ -110,9 +119,9 @@ describe("on Postgres", () => {
     });
     expect(sent.map((s) => s.endpoint).sort()).toEqual([FCM, "https://web.push.apple.com/gone"]);
     expect(sent.find((s) => s.endpoint === FCM)?.payload).toEqual({
-      title: "Filo te espera",
+      title: "Te toca en Filo y 2 más",
       body: "Aprobar plan: Exportar a EPUB",
-      url: "/p/filo",
+      url: "/p/filo#te-toca",
       count: 3,
     });
     const left = await db.select().from(pushSubscription);

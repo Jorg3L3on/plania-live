@@ -42,7 +42,17 @@ export function sortByAttention<P extends ProjectLike>(projects: P[]): P[] {
 
 // ---- «Te toca» across projects
 
-export type Waiting = { slug: string; project: string; kind: TeTocaItem["kind"]; title: string; column: RailColumn };
+/** `about`: what the work is called, when Plania says (v3); `title` is then the instruction it waits on. */
+export type Waiting = {
+  slug: string;
+  project: string;
+  kind: TeTocaItem["kind"];
+  title: string;
+  column: RailColumn;
+  key: string | null;
+  since: string | null;
+  about: string | null;
+};
 
 /** Every listed thing that waits on the owner, in attention order. `more` is what Plania counted but did not list. */
 export function waitingAcross(projects: ProjectLike[]): { items: Waiting[]; count: number; more: number } {
@@ -50,9 +60,25 @@ export function waitingAcross(projects: ProjectLike[]): { items: Waiting[]; coun
   let count = 0;
   for (const p of sortByAttention(projects)) {
     count += p.data.te_toca.count;
-    for (const t of p.data.te_toca.items) items.push({ slug: p.slug, project: p.title, kind: t.kind, title: t.title, column: t.column });
+    for (const t of p.data.te_toca.items) {
+      // A project stored before contract v3 has none of key, since or about.
+      items.push({ slug: p.slug, project: p.title, kind: t.kind, title: t.title, column: t.column, key: t.key ?? null, since: t.since ?? null, about: t.about ?? null });
+    }
   }
   return { items, count, more: Math.max(0, count - items.length) };
+}
+
+export type WaitingGroup = { slug: string; project: string; items: Waiting[] };
+
+/** The same items by project, each project where its first item stood: the order `waitingAcross` gave stays. */
+export function groupWaiting(items: Waiting[]): WaitingGroup[] {
+  const groups: WaitingGroup[] = [];
+  for (const w of items) {
+    const g = groups.find((x) => x.slug === w.slug);
+    if (g) g.items.push(w);
+    else groups.push({ slug: w.slug, project: w.project, items: [w] });
+  }
+  return groups;
 }
 
 // ---- agents at work

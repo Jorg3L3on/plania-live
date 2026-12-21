@@ -58,11 +58,6 @@ export function tickOf(cell: { count: number; agent: unknown; you: unknown[] }):
   return "";
 }
 
-/** How many marks the pager under the hero shows: one per thing that waits, at most `max`; none for a single one. */
-export function pagerMarks(count: number, max = 6): number {
-  return count > 1 ? Math.min(count, max) : 0;
-}
-
 /** «Vie, 18 dic»: the clock's date in the viewer's time zone. */
 export function clockDate(now: number, timeZone?: string): string {
   const parts = new Intl.DateTimeFormat("es", { weekday: "short", day: "numeric", month: "short", timeZone }).formatToParts(now);

@@ -36,5 +36,5 @@ export const TE_TOCA_VERBS: Record<ProjectData["te_toca"]["items"][number]["kind
   question: "Responder",
   plan: "Aprobar plan",
   delivery: "Aceptar",
-  step: "Hacer un paso",
+  step: "Hacer a mano",
 };

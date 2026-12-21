@@ -61,6 +61,33 @@ export const CheckIcon = (p: P) => (
     <path d="m5 12.5 4.5 4.5L19 7.5" />
   </Icon>
 );
+
+// «Te toca» kinds: what the owner does with each thing that waits on them.
+/** Something to accept and ship: an arrow up out of a tray. */
+export const ShipIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 20h14" />
+  </Icon>
+);
+/** Something only the owner can do by hand: a wrench. */
+export const HandIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z" />
+  </Icon>
+);
+/** A question to answer: a speech bubble. */
+export const AskIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 20 12z" />
+  </Icon>
+);
+/** A plan to approve: a clipboard with a tick. */
+export const PlanIcon = (p: P) => (
+  <Icon {...p}>
+    <rect x="5" y="4.5" width="14" height="16" rx="2" />
+    <path d="M9 3.5h6v3H9zM9 13.5l2 2 4-4" />
+  </Icon>
+);
 /** «Dejar idea»: an arrow up. */
 export const SendIcon = (p: P) => (
   <Icon strokeWidth="2.4" {...p}>
