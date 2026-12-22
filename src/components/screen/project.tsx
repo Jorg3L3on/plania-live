@@ -1,5 +1,7 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import type { ProjectData } from "@/contract/light-contract";
+import { standing, taskHref, waitingHref, type AnswerView } from "@/lib/answers";
 import { IDEA_STAGES } from "@/lib/stages";
 import { PHASES, phaseOf, runFor, statusWord } from "@/lib/orbitas";
 import { IDEA_STAGE_LABELS, RAIL_LABELS, TE_TOCA_VERBS } from "@/lib/rail";
@@ -32,7 +34,7 @@ const openPrs = (initiatives: Initiative[]) => initiatives.filter((i) => i.pr &&
 
 /** «Ahora», the right column: what waits on the owner here, who works, the open PRs, what comes next. On a phone only
  *  «Te toca» stays here; who works and the PRs move into the map's card (WorkNow). */
-export function NowPanel({ data, paused }: { data: ProjectData; paused: boolean }) {
+export function NowPanel({ slug, data, paused, answers }: { slug: string; data: ProjectData; paused: boolean; answers: AnswerView[] }) {
   const { te_toca, running, initiatives, rail } = data;
   const prs = openPrs(initiatives);
   const first = te_toca.items[0];
@@ -45,7 +47,10 @@ export function NowPanel({ data, paused }: { data: ProjectData; paused: boolean 
             <span aria-hidden className="cor-you" />
             Te toca · {te_toca.count}
           </h2>
-          {te_toca.items.map((t, n) => (
+          {te_toca.items.map((t, n) => {
+            const card = t.card ?? null;
+            const answered = !!standing(answers, card);
+            return (
             <div key={n} className={n > 0 ? "lt-ptoca-more" : "lt-ptoca-one"}>
               {/* A project stored before contract v3 has no about or key. */}
               <p className={n === 0 ? "lt-ptoca-title" : "lt-ptoca-next"}>{t.about ?? t.title}</p>
@@ -54,12 +59,17 @@ export function NowPanel({ data, paused }: { data: ProjectData; paused: boolean 
                 {TE_TOCA_VERBS[t.kind]}
                 {t.key && ` · ${t.key}`} · etapa {RAIL_LABELS[t.column]}
               </span>
+              {card ? (
+                <Link href={waitingHref(slug, card)} className={`cor-btn small ${n === 0 && card.actions.length && !answered ? "primary" : "secondary"} lt-ptoca-go`}>
+                  {answered ? "Ya respondiste: ver" : card.actions.length ? "Revisar y responder" : "Ver de qué se trata"}
+                </Link>
+              ) : (
+                <span className="lt-cap">Se responde en Plania, en tu Mac.</span>
+              )}
             </div>
-          ))}
+            );
+          })}
           {te_toca.count > te_toca.items.length && <span className="lt-cap">y {te_toca.count - te_toca.items.length} más en Plania</span>}
-          <span className="lt-cap lt-ptoca-foot">
-            Se responde en Plania. Light te avisa aquí<span className="lt-wide"> cuando algo te espera</span>.
-          </span>
         </section>
       ) : (
         <section className="lt-glass flat lt-now-card" id="te-toca" aria-labelledby="te-toca-h">
@@ -159,7 +169,7 @@ export function WorkNow({ data, paused }: { data: ProjectData; paused: boolean }
 
 /** An initiative as a compact row: key, title, status, its four phases as a bar, then one line with the phase, what
  *  comes next and its PR. */
-export function InitiativeRow({ i, toca, data, paused }: { i: Initiative; toca: TeTocaItem | undefined; data: ProjectData; paused: boolean }) {
+export function InitiativeRow({ slug, i, toca, data, paused }: { slug: string; i: Initiative; toca: TeTocaItem | undefined; data: ProjectData; paused: boolean }) {
   const phase = phaseOf(i);
   const hold = i.status.toLowerCase() === "on hold";
   const agent = paused ? undefined : runFor(data.running, i.key);
@@ -168,7 +178,9 @@ export function InitiativeRow({ i, toca, data, paused }: { i: Initiative; toca: 
     <article className={`lt-init${toca ? " you" : ""}`} id={i.key} aria-labelledby={`${i.key}-t`}>
       <div className="lt-init-head">
         <span className="cor-key">{i.key}</span>
-        <h3 id={`${i.key}-t`}>{i.title}</h3>
+        <h3 id={`${i.key}-t`}>
+          <Link href={taskHref(slug, i.key)}>{i.title}</Link>
+        </h3>
         <span className="lt-init-state">
           <span className="lt-wide">{statusWord(i.status)}</span>
           <span className="lt-narrow">
@@ -207,7 +219,7 @@ export function InitiativeRow({ i, toca, data, paused }: { i: Initiative; toca: 
 }
 
 /** The project's ideas, one column of small chips per stage; the ones left from Light are marked. */
-export function IdeaPipeline({ ideas, nextKey }: { ideas: ProjectData["ideas"]; nextKey: string | null }) {
+export function IdeaPipeline({ slug, ideas, nextKey }: { slug: string; ideas: ProjectData["ideas"]; nextKey: string | null }) {
   const mine = ideas.filter((i) => i.from_light).length;
   return (
     <section className="lt-glass lt-pipe" id="ideas" aria-labelledby="ideas-h">
@@ -230,14 +242,14 @@ export function IdeaPipeline({ ideas, nextKey }: { ideas: ProjectData["ideas"]; 
                     {IDEA_STAGE_LABELS[stage]} · {here.length}
                   </span>
                   {here.map((i) => (
-                    <div key={i.key} className={`lt-pipe-chip${i.from_light ? " mine" : ""}`}>
+                    <Link key={i.key} href={taskHref(slug, i.key)} className={`lt-pipe-chip${i.from_light ? " mine" : ""}`}>
                       <span>{i.title}</span>
                       <span className="lt-pipe-key">
                         {i.key}
                         {i.from_light && " · Light"}
                         {i.key === nextKey && " · sigue"}
                       </span>
-                    </div>
+                    </Link>
                   ))}
                 </div>
               );

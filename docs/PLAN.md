@@ -4,10 +4,11 @@ Fuente completa: <https://claude.ai/artifact/VHE45mJHGuqvBx1mnWQFuR>. Este resum
 
 ## Alcance
 
-Light es una **ventana de solo lectura** a Plania, en Vercel, más una **bandeja de ideas**. Plania local es la única que decide, ejecuta y guarda secretos.
+Light es una **ventana** a Plania, en Vercel, con una **bandeja de ideas** y tus **respuestas** a lo que te espera (fase 7). Plania local es la única que decide, ejecuta y guarda secretos.
 
 - **Sí:** lista de proyectos (titular, pausa, último cambio); por proyecto: iniciativas, ideas por etapa, PRs abiertos, Te toca; qué agente trabaja en qué clave; feed corto; dejar una idea (pantalla o MCP) y ver si Plania la tomó; aviso cuando Plania lleva tiempo sin sincronizar.
-- **No:** despertar agentes, aprobar, responder, «Constrúyelo», merge, pausar/reanudar, crear proyectos, Ajustes/tokens/máquinas/logs/Asistente. Light no guarda secretos de Plania ni puede conectarse a la Mac.
+- **Sí, desde la fase 7:** ver la tarjeta de cada cosa que te espera con sus fotos, responderla (aprobar con passkey, pedir cambios, elegir, contestar) y comentar una tarea. Plania lo comprueba otra vez y lo aplica.
+- **No:** despertar agentes, publicar, merge a `main`, pausar/reanudar, crear proyectos, Ajustes/tokens/máquinas/logs/Asistente. Light no guarda secretos de Plania ni puede conectarse a la Mac.
 
 ## Arquitectura
 
@@ -35,6 +36,9 @@ Toda conexión la abre Plania local hacia Light, nunca al revés (la Mac sigue e
 | `projects` | slug, title, headline, paused, changed_at, data (JSON), snapshot_at | Sync |
 | `activity` | project_slug, at, kind, line (≤200); últimos 300 | Sync |
 | `ideas` | id, project_slug, text (≤2000), source (screen/mcp), status (pending/delivered/accepted/discarded), plania_key | Pantalla y MCP crean; Sync actualiza |
+| `answers` | respuestas y comentarios: project_slug, action, card, rev, key, text, status (pending/delivered/applied/refused), reason; los terminados se borran a los 90 días | Pantalla crea; Sync actualiza |
+| `answer_challenge` | respuesta que espera la passkey, 5 min, un solo uso | Pantalla |
+| `card_photo` | JPEG de las tarjetas que esperan; se borra con su tarjeta | `/api/photos`; Sync borra |
 | `sync_state` | una fila: last_sync_at, last_ok, plania_version, schema_version, counts | Sync |
 | sesión / OAuth | Better Auth | Autenticación |
 
@@ -42,7 +46,7 @@ Contrato: `src/contract/light-contract.ts` (`LightSnapshot`, `SCHEMA_VERSION = 1
 
 ## Lo que nunca sale de la Mac
 
-`.env` y sus variables, tokens de agentes, TOTP, `owner-secret`, `settings`, `rules_text`, conexiones, app-secrets, `env_states`, rutas/pid/sesiones/prompts/logs/costos de corridas, Asistente, perfil, lecciones, skills, capturas, documentos completos y texto completo de preguntas (solo títulos). La regla es lista blanca: lo que no está en el contrato no sale.
+`.env` y sus variables, tokens de agentes, TOTP, `owner-secret`, `settings`, `rules_text`, conexiones, app-secrets, `env_states`, rutas/pid/sesiones/prompts/logs/costos de corridas, Asistente, perfil, lecciones, skills y documentos completos. Desde el contrato v4 sí salen, limpios de secretos, el texto de lo que te espera y sus fotos (las fotos se apagan por proyecto). La regla es lista blanca: lo que no está en el contrato no sale.
 
 ## Autenticación
 
@@ -118,6 +122,8 @@ Fase 6, «de 3 a 10» (rama `jl/tres-a-diez`): pantalla, movimiento, seguridad y
 - **Medición:** `web_vitals` (tus visitas, p75 en Salud), `pnpm budget` (JS propio de `/` ≤ 40 kB gzip; el motor de React y Next son ~131 kB aparte), CI en `.github/workflows/ci.yml` y Dependabot.
 - **Migraciones nuevas:** `0004_light_housekeeping` (`audit_log`, `sync_beat`, `web_vitals`, `push_subscription`, `sync_state.waiting`) y `0005_auth_passkey_2fa` (`passkey`, `two_factor`, `user.two_factor_enabled`).
 
+Fase 7, «Responder desde Light» (rama `jl/responder-desde-light`, PLA-I122): contrato v4 (tarjetas, `answer_updates`, `pending_answers`, `wanted_photos`), puertas `/api/photos` y `/api/pending`, passkey para lo que decide algo (`src/server/answers.ts`), pantallas `/p/[slug]/r/[card]`, `/p/[slug]/t/[key]` y `/respuestas`, migración `0007_answers`. El MCP no responde ni ve las tarjetas.
+
 Decisiones con coste, para que no sorprendan:
 
 - **CSP con nonce = sin carcasa prerenderizada.** Next solo puede poner el nonce en HTML que renderiza en la petición, así que el layout raíz espera a la petición (`connection()`, `instant = false`) y ninguna página se prerenderiza. Los datos siguen en caché y las páginas llegan en streaming tras su esqueleto. Si algún día se prefiere la carcasa estática, hay que cambiar a CSP por hashes (SRI, experimental en Next) y quitar esas dos líneas.
@@ -128,7 +134,7 @@ Aviso de cómputo en Neon: Plania manda un latido cada 5 min y Neon Free se susp
 
 ## Pendiente para el dueño
 
-1. **Neon:** crear el proyecto (o la integración Vercel ↔ Neon) y correr `pnpm db:migrate` con `DATABASE_URL` en `.env.local`; aplica `0000`–`0005`.
+1. **Neon:** crear el proyecto (o la integración Vercel ↔ Neon) y correr `pnpm db:migrate` con `DATABASE_URL` en `.env.local`; aplica `0000`–`0007`.
 2. **Dueño:** `pnpm owner:set` con `OWNER_EMAIL` y la `DATABASE_URL` de producción (pide la contraseña).
 3. **Vercel:** variables `DATABASE_URL`, `PLANIA_LIGHT_SECRET`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` (dominio de producción, no de preview), `OWNER_EMAIL` (ver `.env.example`). Opcionales: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` y `VAPID_SUBJECT` para los avisos (`pnpm exec web-push generate-vapid-keys`). Poner la región de las funciones junto a la de Neon en los ajustes del proyecto.
 4. **Plania local:** el mismo `PLANIA_LIGHT_SECRET` y la URL de Light en el job `light-sync`; tarjeta «Llegó de Plania Light» en Te toca.

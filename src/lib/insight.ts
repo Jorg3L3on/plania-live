@@ -1,7 +1,7 @@
 // What the screen reads out of a snapshot beyond what Plania wrote into it: who waits on the owner across projects,
 // which agents run, how busy the last day was, what looks stuck. Everything here is derived from fields the contract
 // already carries (no new data leaves the Mac) and is pure, so the tests call it without a database or a browser.
-import type { ProjectData } from "@/contract/light-contract";
+import type { Card, ProjectData } from "@/contract/light-contract";
 import { IDEA_STAGES } from "./stages";
 import type { RailColumn } from "./rail";
 
@@ -52,6 +52,8 @@ export type Waiting = {
   key: string | null;
   since: string | null;
   about: string | null;
+  /** v4: what the owner reads and answers here; null when Plania sent no card. */
+  card: Card | null;
 };
 
 /** Every listed thing that waits on the owner, in attention order. `more` is what Plania counted but did not list. */
@@ -62,7 +64,7 @@ export function waitingAcross(projects: ProjectLike[]): { items: Waiting[]; coun
     count += p.data.te_toca.count;
     for (const t of p.data.te_toca.items) {
       // A project stored before contract v3 has none of key, since or about.
-      items.push({ slug: p.slug, project: p.title, kind: t.kind, title: t.title, column: t.column, key: t.key ?? null, since: t.since ?? null, about: t.about ?? null });
+      items.push({ slug: p.slug, project: p.title, kind: t.kind, title: t.title, column: t.column, key: t.key ?? null, since: t.since ?? null, about: t.about ?? null, card: t.card ?? null });
     }
   }
   return { items, count, more: Math.max(0, count - items.length) };
@@ -89,6 +91,14 @@ export type Run = Running & { slug: string; project: string; paused: boolean; ab
 export function aboutOf(data: ProjectData, taskKey: string): string | null {
   const hit = [...data.initiatives, ...data.ideas].find((x) => x.key === taskKey || taskKey.startsWith(`${x.key}-`));
   return hit?.title ?? null;
+}
+
+/** The title of a task the snapshot lists, by its key: an initiative, an idea, or something that waits. Null otherwise. */
+export function taskTitle(data: ProjectData, key: string): string | null {
+  const own = [...data.initiatives, ...data.ideas].find((x) => x.key === key)?.title;
+  if (own) return own;
+  const waiting = data.te_toca.items.find((t) => t.key === key);
+  return waiting ? (waiting.about ?? waiting.title) : null;
 }
 
 /** Every running agent, the longest-running first. Runs of a paused project are listed but marked. */

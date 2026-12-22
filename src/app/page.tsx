@@ -9,15 +9,16 @@ import { EmptyState, UpdateNotice } from "@/components/screen/notices";
 import { Shell, waitingOf } from "@/components/screen/shell";
 import { HomeSkeleton } from "@/components/screen/skeletons";
 import { Stream } from "@/components/screen/stream";
+import { unansweredFirst } from "@/lib/answers";
 import { isPaused, openPrsOf, runningAcross, sparkOf, stuckOf, waitingAcross } from "@/lib/insight";
-import { readFeed, readHome, readIdeaQuota, readPulse, requestTime } from "@/server/screen-data";
+import { readAnswers, readFeed, readHome, readIdeaQuota, readPulse, requestTime } from "@/server/screen-data";
 import { requireViewer } from "@/server/viewer";
 
 /** Enough of the feed for a day's pulse; the aside shows the first few lines. */
 const FEED_LIMIT = 200;
 const FEED_SHOWN = 5;
 
-/** Read-only home: what Plania local last reported. Nothing here makes Plania do anything. */
+/** Home: what Plania local last reported, and what waits on the owner first. */
 export default function Home() {
   return (
     <Suspense
@@ -36,12 +37,13 @@ async function HomeContent() {
   const viewer = await requireViewer();
   if (viewer.access !== "owner") return <NoAccess name={viewer.name} />;
 
-  const [{ state, projects }, feed, pulse, quota] = await Promise.all([readHome(), readFeed(null, FEED_LIMIT), readPulse(), readIdeaQuota()]);
+  const [{ state, projects }, feed, pulse, quota, answers] = await Promise.all([readHome(), readFeed(null, FEED_LIMIT), readPulse(), readIdeaQuota(), readAnswers()]);
   const synced = !!state?.lastSyncAt;
   // Dates what looks stuck and where the sparklines end. The request is already dynamic (the session was read).
   const now = requestTime();
 
-  const waiting = waitingAcross(projects);
+  const all = waitingAcross(projects);
+  const waiting = { ...all, items: unansweredFirst(all.items, answers) };
   const runs = runningAcross(projects);
   const live = runs.filter((r) => !r.paused).length;
   const prs = projects.filter((p) => !isPaused(p)).reduce((n, p) => n + openPrsOf(p.data).length, 0);
@@ -60,8 +62,8 @@ async function HomeContent() {
         <ViewTransition enter="lt-in" default="none">
           <div className="lt-home">
             <main className="lt-home-main">
-              <TocaHero {...waiting} headline={state?.headline ?? null} />
-              <WaitingList items={waiting.items} more={waiting.more} />
+              <TocaHero {...waiting} answers={answers} headline={state?.headline ?? null} />
+              <WaitingList items={waiting.items} more={waiting.more} answers={answers} />
               <div className="lt-phone">
                 <Runs runs={runs} compact />
               </div>
@@ -111,7 +113,9 @@ async function HomeContent() {
                   titles={titles}
                 />
               </section>
-              <p className="lt-cap lt-readonly">Solo lectura · Plania decide</p>
+              <Link href="/respuestas" className="lt-cap lt-more">
+                Lo que respondiste →
+              </Link>
             </aside>
           </div>
         </ViewTransition>

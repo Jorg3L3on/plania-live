@@ -86,7 +86,8 @@ export function getProjectResult(state: SyncStateRow | null, p: ProjectRow) {
       // A project stored before contract v3 has none of key, since or about: they read as unknown.
       te_toca: {
         count: data.te_toca.count,
-        items: data.te_toca.items.map((t) => ({ ...t, key: t.key ?? null, since: t.since ?? null, about: t.about ?? null })),
+        // Named one by one: the card (v4) stays on the owner's screen, Claude only learns that something waits.
+        items: data.te_toca.items.map((t) => ({ kind: t.kind, title: t.title, column: t.column, key: t.key ?? null, since: t.since ?? null, about: t.about ?? null })),
       },
       running: data.running,
       open_prs: data.initiatives
@@ -259,7 +260,7 @@ export function registerReadTools(server: McpServer, reader: McpReader, now: () 
     {
       title: "Detalle de un proyecto",
       description:
-        "Un proyecto de Plania: iniciativas, ideas por etapa, quién trabaja ahora, PRs abiertos y Te toca (lo que espera al dueño; se responde en Plania, no aquí).",
+        "Un proyecto de Plania: iniciativas, ideas por etapa, quién trabaja ahora, PRs abiertos y Te toca (lo que espera al dueño; lo responde el dueño, no se puede desde aquí).",
       inputSchema: z.object({ project: slugSchema }),
       annotations: READ_ONLY,
     },

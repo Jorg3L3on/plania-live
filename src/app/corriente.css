@@ -197,7 +197,6 @@ html[data-stale] .lt-dim .cor-flow::after, html[data-stale] .lt-dim .cor-spark {
 .lt-home-feed { display: flex; flex-direction: column; gap: 10px; padding: 18px; }
 .lt-more { display: inline-flex; align-items: center; min-height: 28px; }
 .lt-more:hover { color: var(--t1); }
-.lt-readonly { margin: auto 0 0; text-align: right; color: var(--t3); }
 
 /* ---------------------------------------------------------------------------------------------------------------
    Narrower desktops: the centre on its own row, the two sides side by side under it
@@ -246,5 +245,4 @@ html[data-stale] .lt-dim .cor-flow::after, html[data-stale] .lt-dim .cor-spark {
   .lt-stuck { margin-top: 0; }
   .lt-stuck a { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; min-height: 44px; }
   .lt-more { min-height: 44px; }
-  .lt-readonly { text-align: center; }
 }

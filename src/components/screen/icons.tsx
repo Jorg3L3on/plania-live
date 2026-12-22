@@ -62,6 +62,14 @@ export const CheckIcon = (p: P) => (
   </Icon>
 );
 
+/** The owner's passkey. */
+export const KeyIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="8" cy="15" r="4" />
+    <path d="m11 12 8-8M16 7l3 3" />
+  </Icon>
+);
+
 // «Te toca» kinds: what the owner does with each thing that waits on them.
 /** Something to accept and ship: an arrow up out of a tray. */
 export const ShipIcon = (p: P) => (

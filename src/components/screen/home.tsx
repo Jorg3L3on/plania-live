@@ -2,7 +2,9 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { IDEA_STAGE_SHORT, runsOverflow } from "@/lib/corriente-view";
 import { IDEA_STAGE_LABELS, RAIL_LABELS, TE_TOCA_VERBS } from "@/lib/rail";
+import { standing, STATUS_WORDS, waitingHref, type AnswerView } from "@/lib/answers";
 import { funnelOf, groupWaiting, type ProjectLike, type Run, type Stuck, type Waiting } from "@/lib/insight";
+import { CardPhoto } from "./card-photo";
 import { AskIcon, CheckIcon, HandIcon, PlanIcon, ShipIcon } from "./icons";
 import { Elapsed, LocalTime, ShortAge, TodayLabel } from "./local-time";
 
@@ -51,17 +53,19 @@ const headOf = (w: Waiting) => w.about ?? w.title;
 
 /**
  * The hero. When something waits on the owner: the first «Te toca» in full (what, where, what you do), and a button
- * that says where it goes. The rest waits below, by project (`WaitingList`). When nothing does: the snapshot's
- * headline and a calm line. Light never answers anything itself.
+ * that says where it goes: its card, where the owner answers it. The rest waits below, by project (`WaitingList`).
+ * When nothing does: the snapshot's headline and a calm line.
  */
 export function TocaHero({
   items,
   count,
   headline,
+  answers,
 }: {
   items: Waiting[];
   count: number;
   more: number;
+  answers: AnswerView[];
   headline: { primary: string; waiting: string } | null;
 }) {
   const first = items[0];
@@ -91,6 +95,9 @@ export function TocaHero({
   const projects = new Set(items.map((w) => w.slug)).size;
   const here = items.filter((w) => w.slug === first.slug).length;
   const after = count - 1;
+  const answered = standing(answers, first.card);
+  const open = !!first.card?.actions.length && !answered;
+  const photos = first.card?.photos.filter((f) => !f.old && f.viewport === "phone").slice(0, 3) ?? [];
   return (
     <section className="lt-glass lt-toca lt-rise" style={i(1)} aria-labelledby="toca-h">
       <div className="lt-toca-head">
@@ -122,7 +129,7 @@ export function TocaHero({
         </div>
         <div>
           <dt className="cor-label">Dónde</dt>
-          <dd>Plania › {first.project}</dd>
+          <dd>{open ? "Aquí mismo" : "Plania, en tu Mac"}</dd>
         </div>
         <div>
           <dt className="cor-label">En {first.project}</dt>
@@ -137,12 +144,19 @@ export function TocaHero({
           </div>
         )}
       </dl>
+      {photos.length > 0 && (
+        <div className="lt-toca-photos" aria-hidden>
+          {photos.map((f) => (
+            <CardPhoto key={f.id} photo={f} />
+          ))}
+        </div>
+      )}
       <div className="lt-toca-foot">
         <div className="lt-toca-go">
-          <Link href={`/p/${first.slug}#te-toca`} className="cor-btn primary" data-row>
-            Abrir {first.project} <span aria-hidden>→</span>
+          <Link href={waitingHref(first.slug, first.card)} className="cor-btn primary" data-row>
+            {open ? "Revisar y responder" : first.card ? "Ver de qué se trata" : `Abrir ${first.project}`} <span aria-hidden>→</span>
           </Link>
-          <span className="lt-cap">Se responde en Plania, en tu Mac. Light solo avisa.</span>
+          {answered ? <span className="lt-cap">Ya respondiste · {STATUS_WORDS[answered.status]}</span> : !open && <span className="lt-cap">Se responde en Plania, en tu Mac.</span>}
         </div>
         {after > 0 && (
           <a href="#despues" className="lt-toca-next lt-desk">
@@ -158,7 +172,7 @@ export function TocaHero({
  * Everything that waits after the hero's first thing, by project: a header that opens the project, one row per
  * thing with what the owner does, and what Plania counted but did not list.
  */
-export function WaitingList({ items, more }: { items: Waiting[]; more: number }) {
+export function WaitingList({ items, more, answers }: { items: Waiting[]; more: number; answers: AnswerView[] }) {
   const rest = items.slice(1);
   if (rest.length === 0 && more === 0) return null;
   const groups = groupWaiting(rest);
@@ -186,13 +200,13 @@ export function WaitingList({ items, more }: { items: Waiting[]; more: number })
             <ul>
               {shown.map((w, n) => (
                 <li key={n}>
-                  <Link href={`/p/${w.slug}#te-toca`} className="lt-wait-row" data-row>
+                  <Link href={waitingHref(w.slug, w.card)} className="lt-wait-row" data-row>
                     <KindIcon kind={w.kind} size={18} />
                     <span className="lt-wait-text">
                       <span className="lt-wait-title">{headOf(w)}</span>
                       {w.about && <span className="lt-wait-said">{w.title}</span>}
                       <span className="lt-cap">
-                        {TE_TOCA_VERBS[w.kind]}
+                        {standing(answers, w.card) ? "Ya respondiste" : TE_TOCA_VERBS[w.kind]}
                         {w.key && ` · ${w.key}`}
                         {w.since ? (
                           <>

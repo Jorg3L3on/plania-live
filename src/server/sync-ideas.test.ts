@@ -16,7 +16,7 @@ const T0 = Date.parse("2026-12-14T12:00:00.000Z");
 function snapshot(ideaUpdates: LightSnapshot["idea_updates"] = []): LightSnapshot {
   const at = new Date(T0).toISOString();
   return {
-    schema_version: 3,
+    schema_version: 4,
     plania_version: "0.9.0",
     heartbeat: ideaUpdates.length === 0,
     sent_at: at,
@@ -45,6 +45,7 @@ function snapshot(ideaUpdates: LightSnapshot["idea_updates"] = []): LightSnapsho
     ],
     activity: [],
     idea_updates: ideaUpdates,
+    answer_updates: [],
   };
 }
 

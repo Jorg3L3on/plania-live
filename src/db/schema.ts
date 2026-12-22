@@ -12,8 +12,11 @@ import {
   uuid,
   varchar,
   index,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import type { ProjectData } from "@/contract/light-contract";
+import type { AnswerInput } from "@/lib/answers";
 
 /** Latest snapshot per project. Written only by /api/sync (Plania local); replaced, never accumulated. */
 export const projects = pgTable("projects", {
@@ -57,6 +60,63 @@ export const ideas = pgTable(
   },
   (t) => [index("ideas_status_idx").on(t.status)],
 );
+
+export const answerAction = pgEnum("answer_action", ["approve", "changes", "choose", "reply", "comment"]);
+export const answerStatus = pgEnum("answer_status", ["pending", "delivered", "applied", "refused"]);
+
+/**
+ * What the owner answered from Light, and the comments they left on a task. Light only keeps them until Plania picks
+ * them up and says what it did (`answer_updates`); finished ones go after 90 days.
+ */
+export const answers = pgTable(
+  "answers",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectSlug: varchar("project_slug", { length: 63 }).notNull(),
+    action: answerAction("action").notNull(),
+    /** The card and what it said when it was answered; null for a comment. */
+    card: uuid("card"),
+    rev: uuid("rev"),
+    /** The task the card or the comment is about. */
+    key: varchar("key", { length: 20 }),
+    /** What it was called on the screen, to name it in lists and notices. */
+    title: varchar("title", { length: 200 }).notNull(),
+    option: integer("option"),
+    /** The owner's words; for an option, what it said (Plania gets its number). */
+    text: varchar("text", { length: 2000 }),
+    status: answerStatus("status").notNull().default("pending"),
+    /** When a sync first handed it to Plania. From then on it cannot be taken back: Plania may be applying it. */
+    handedAt: timestamp("handed_at", { withTimezone: true }),
+    /** Why Plania did not apply it (contract ANSWER_REFUSALS). */
+    reason: varchar("reason", { length: 20 }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("answers_status_idx").on(t.status),
+    // One answer per version of a card; a refused one can be given again.
+    uniqueIndex("answers_card_rev_idx").on(t.card, t.rev).where(sql`${t.status} <> 'refused'`),
+  ],
+);
+
+/** An answer waiting for the owner's passkey: single use, five minutes. The answer is kept here, so what the passkey
+ *  confirms is exactly what was asked, whatever the browser sends back. */
+export const answerChallenge = pgTable("answer_challenge", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  challenge: text("challenge").notNull(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" }),
+  answer: jsonb("answer").$type<AnswerInput>().notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
+/** The photos of the cards that wait now, as Plania sent them (base64 JPEG). Each goes when its card does. */
+export const cardPhoto = pgTable("card_photo", {
+  id: uuid("id").primaryKey(),
+  jpeg: text("jpeg").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 /** Single row (id = 1) describing the last sync. */
 export const syncState = pgTable("sync_state", {

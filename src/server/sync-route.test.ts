@@ -45,7 +45,7 @@ function project(slug: string, title = slug.toUpperCase(), teToca: TeToca = { co
 function snapshot(over: Partial<LightSnapshot> = {}): LightSnapshot {
   const at = new Date(T0).toISOString();
   return {
-    schema_version: 3,
+    schema_version: 4,
     plania_version: "0.9.0",
     heartbeat: false,
     sent_at: at,
@@ -55,6 +55,7 @@ function snapshot(over: Partial<LightSnapshot> = {}): LightSnapshot {
     projects: [project("filo"), project("mic")],
     activity: [],
     idea_updates: [],
+    answer_updates: [],
     ...over,
   };
 }
@@ -196,12 +197,12 @@ describe("heartbeat fast path", () => {
   it("still applies idea updates and hands back pending ideas on the fast path", async () => {
     await applySnapshot(db, snapshot(), T0, new Date(T0));
     const res = await applySnapshot(db, snapshot({ heartbeat: true }), T0 + 1000, new Date(T0 + 1000));
-    expect(res).toMatchObject({ fastPath: true, response: { ok: true, schema_version: 3, pending_ideas: [] } });
+    expect(res).toMatchObject({ fastPath: true, response: { ok: true, schema_version: 4, pending_ideas: [] } });
   });
 });
 
 describe("waiting push", () => {
-  const q = (title: string) => ({ kind: "question" as const, title, column: RAIL_COLUMNS[0], key: null, since: null, about: null });
+  const q = (title: string) => ({ kind: "question" as const, title, column: RAIL_COLUMNS[0], key: null, since: null, about: null, card: null });
 
   it("asks for a push only when the total rises, naming the first new item, and stores the total", async () => {
     const first = await applySnapshot(
@@ -239,13 +240,14 @@ describe("waiting push", () => {
       snapshot({
         projects: [project("filo", "Filo", { count: 1, items: [q("¿EPUB?")] })],
         idea_updates: [{ id: "00000000-0000-4000-8000-000000000000", status: "received" }],
+        answer_updates: [],
       }),
     );
     const res = await send(route(), signed(raw));
     expect(res.status).toBe(200);
     // Exactly the contract's response body.
-    expect(Object.keys(JSON.parse(res.text)).sort()).toEqual(["ok", "pending_ideas", "schema_version"]);
-    expect(after).toEqual([{ snapshot: true, ideasChanged: true, push: { count: 1, item: expect.objectContaining({ title: "¿EPUB?" }) } }]);
+    expect(Object.keys(JSON.parse(res.text)).sort()).toEqual(["ok", "pending_answers", "pending_ideas", "schema_version", "wanted_photos"]);
+    expect(after).toEqual([{ snapshot: true, ideasChanged: true, answersChanged: false, push: { count: 1, item: expect.objectContaining({ title: "¿EPUB?" }) } }]);
   });
 });
 

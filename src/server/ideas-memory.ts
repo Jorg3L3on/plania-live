@@ -91,7 +91,7 @@ export function memorySyncStore(store: MemoryIdeaStore, clock: () => Date = () =
           source: r.source,
           created_at: r.createdAt.toISOString(),
         }));
-      const response: SyncResponse = { ok: true, schema_version: SCHEMA_VERSION, pending_ideas: pending };
+      const response: SyncResponse = { ok: true, schema_version: SCHEMA_VERSION, pending_ideas: pending, pending_answers: [], wanted_photos: [] };
       return { response, fastPath: false, push: null };
     },
   };

@@ -58,6 +58,9 @@ describe("get_project", () => {
     expect(r.project.running).toEqual([{ agent: "Builder", role: "build", task_key: "FIL-58", since: "2026-12-14T11:00:00.000Z" }]);
     expect(r.project.te_toca.count).toBe(1);
     expect(r.project.te_toca.items[0]).toMatchObject({ key: "FIL-I3", about: "Exportar a PDF" });
+    // The card is the owner's screen, not Claude's.
+    expect(JSON.stringify(r)).not.toContain("SOLO EN PANTALLA");
+    expect(r.project.te_toca.items[0]).not.toHaveProperty("card");
   });
 
   it("reads a project stored before contract v3 with key, since and about unknown", () => {

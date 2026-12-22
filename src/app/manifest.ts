@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/",
     name: "Plania Light",
     short_name: "Light",
-    description: "Una ventana de solo lectura a Plania, y un buzón de ideas.",
+    description: "Lo que Plania hace, lo que te espera y un buzón de ideas.",
     lang: "es",
     dir: "ltr",
     start_url: "/",

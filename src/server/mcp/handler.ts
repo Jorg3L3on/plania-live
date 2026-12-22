@@ -46,11 +46,11 @@ export function mcpTokenKey(claims: { sub?: unknown; azp?: unknown; client_id?: 
 }
 
 const INSTRUCTIONS =
-  "Plania Light: ventana de solo lectura a Plania (el orquestador local de agentes del dueño), más una bandeja de ideas. " +
+  "Plania Light: ventana a Plania (el orquestador local de agentes del dueño), más una bandeja de ideas. " +
   "Los datos son la última foto que Plania local envió; cada respuesta trae `snapshot_at`. " +
   "Si sync_status dice que no está al día, avisa de que los datos pueden estar viejos. " +
-  "Desde aquí no se puede aprobar, responder, despertar agentes ni cambiar nada en Plania: «Te toca» se responde en Plania. " +
-  "Lo único que se puede hacer es dejar una idea con add_idea; Plania la recoge en su próxima sincronización y list_ideas dice qué pasó con ella.";
+  "Desde aquí no se puede aprobar, responder, despertar agentes ni cambiar nada en Plania: «Te toca» lo responde el dueño, en la pantalla de Light o en Plania. " +
+  "Lo único que puedes hacer tú es dejar una idea con add_idea; Plania la recoge en su próxima sincronización y list_ideas dice qué pasó con ella.";
 
 function jsonRpcError(status: number, message: string, headers?: HeadersInit) {
   return Response.json(

@@ -2,9 +2,11 @@ import "server-only";
 import { and, asc, desc, eq, gte, lte, sql, type SQL } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { getDb, runBatch } from "@/db";
-import { activity, ideas, projects, rateLimit, syncState } from "@/db/schema";
+import { activity, answers, ideas, passkey, projects, rateLimit, syncState } from "@/db/schema";
+import type { AnswerView } from "@/lib/answers";
 import { sortByAttention } from "@/lib/insight";
-import { IDEAS_TAG, SNAPSHOT_TAG } from "./cache-tags";
+import { answerView, listAnswers } from "./answers";
+import { ANSWERS_TAG, IDEAS_TAG, SNAPSHOT_TAG } from "./cache-tags";
 import { IDEAS_DAY_MS, IDEAS_PER_DAY } from "./ideas";
 import { IDEAS_DAILY_KEY } from "./ideas-db";
 import type { IdeaRow } from "./ideas";
@@ -103,6 +105,35 @@ export async function readIdeas(project: string | null, limit = 50): Promise<Ide
   return getIdeas(project ?? undefined, limit);
 }
 
+/** The owner's answers and comments, newest first. */
+export async function readAnswers(): Promise<AnswerView[]> {
+  "use cache: remote";
+  cacheTag(ANSWERS_TAG);
+  cacheLife(SNAPSHOT_LIFE);
+  return (await listAnswers(getDb())).map(answerView);
+}
+
+/**
+ * Whether an idea or an answer waits for Plania, for /api/pending. Every write that changes it expires a tag, so the
+ * entry lives a day: Plania asks every 30 s, and a short life would wake the database for the same «no».
+ */
+export async function readPending(): Promise<boolean> {
+  "use cache: remote";
+  cacheTag(IDEAS_TAG, ANSWERS_TAG);
+  cacheLife({ stale: 0, revalidate: 86_400, expire: 604_800 });
+  const [ideaRows, answerRows] = await runBatch(getDb(), (d) => [
+    d.select({ id: ideas.id }).from(ideas).where(eq(ideas.status, "pending")).limit(1),
+    d.select({ id: answers.id }).from(answers).where(eq(answers.status, "pending")).limit(1),
+  ]);
+  return ideaRows.length + answerRows.length > 0;
+}
+
+/** Whether the owner has a passkey, so the screen says it before they try to approve. Not cached: Salud changes it. */
+export async function hasPasskey(userId: string): Promise<boolean> {
+  const [row] = await getDb().select({ id: passkey.id }).from(passkey).where(eq(passkey.userId, userId)).limit(1);
+  return !!row;
+}
+
 export type IdeaQuota = { used: number; limit: number; resetAt: Date | null };
 
 /** How many of today's 20 ideas are spent (screen and MCP together) and when the window ends. */
@@ -125,13 +156,13 @@ export async function readIdeaQuota(): Promise<IdeaQuota> {
 /** `dataAt` moves only when a snapshot with changes is stored (a heartbeat leaves the project rows alone). */
 export type PulseRow = { syncAt: number | null; ok: boolean; dueAt: number | null; dataAt: number | null; waiting: number; ideasAt: number | null };
 
-/** The few numbers the open tab polls for: when the last snapshot landed, what waits, when an idea last changed. */
+/** The few numbers the open tab polls for: when the last snapshot landed, what waits, when an idea or an answer last changed. */
 export async function readPulse(): Promise<PulseRow> {
   "use cache: remote";
-  cacheTag(SNAPSHOT_TAG, IDEAS_TAG);
+  cacheTag(SNAPSHOT_TAG, IDEAS_TAG, ANSWERS_TAG);
   cacheLife(SNAPSHOT_LIFE);
   const db = getDb();
-  const [stateRows, waitingRows, ideaRows] = await runBatch(db, (d) => [
+  const [stateRows, waitingRows, ideaRows, answerRows] = await runBatch(db, (d) => [
     d.select({ at: syncState.lastSyncAt, ok: syncState.lastOk, due: syncState.nextBeatBy }).from(syncState).where(eq(syncState.id, 1)),
     d
       .select({
@@ -140,14 +171,16 @@ export async function readPulse(): Promise<PulseRow> {
       })
       .from(projects),
     d.select({ at: sql<string | null>`max(${ideas.updatedAt})` }).from(ideas),
+    d.select({ at: sql<string | null>`max(${answers.updatedAt})` }).from(answers),
   ]);
   const ms = (v: string | null | undefined) => (v ? new Date(v).getTime() : null);
+  const left = Math.max(ms(ideaRows[0]?.at) ?? 0, ms(answerRows[0]?.at) ?? 0);
   return {
     syncAt: stateRows[0]?.at?.getTime() ?? null,
     ok: stateRows[0]?.ok ?? false,
     dueAt: stateRows[0]?.due?.getTime() ?? null,
     dataAt: ms(waitingRows[0]?.at),
     waiting: waitingRows[0]?.n ?? 0,
-    ideasAt: ms(ideaRows[0]?.at),
+    ideasAt: left || null,
   };
 }

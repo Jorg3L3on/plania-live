@@ -20,7 +20,7 @@ const jetbrains = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: "Plania Light",
-  description: "Ventana de solo lectura a Plania.",
+  description: "Tu ventana a Plania.",
   applicationName: "Plania Light",
   robots: { index: false, follow: false },
   // The tab icon gains an amber dot while something waits on the owner (live-pulse.tsx swaps it).
