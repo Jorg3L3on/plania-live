@@ -72,7 +72,12 @@ export type WaitingPush = {
   count: number;
   /** about: what the work is called (contract v3), when Plania says. */
   item: { projectSlug: string; projectTitle: string; kind: TeTocaKind; title: string; about: string | null } | null;
+  /** Instead of an item: what became of an answer the owner gave on Light. */
+  answer?: { projectSlug: string; title: string; applied: boolean };
 };
+
+/** An answer applied this soon after it was given needs no notice: the owner is still looking at the screen. */
+export const NOTIFY_APPLIED_AFTER_MS = 2 * 60_000;
 
 export type PushPayload = { title: string; body: string; url: string; count: number };
 
@@ -110,6 +115,15 @@ export function firstNewWaiting(
  * project's «Te toca». A discreet device learns only that something waits.
  */
 export function buildPushPayload(discreet: boolean, push: WaitingPush): PushPayload {
+  if (push.answer && !discreet) {
+    return {
+      title: push.answer.applied ? "Plania aplicó tu respuesta" : "Tu respuesta no se aplicó",
+      body: push.answer.title,
+      url: "/respuestas",
+      count: push.count,
+    };
+  }
+  if (push.answer) return { title: "Hay noticias de tu respuesta", body: "Abre Light para verlas.", url: "/respuestas", count: push.count };
   if (discreet || !push.item) {
     return { title: "Algo te espera", body: "Abre Light para verlo.", url: "/", count: push.count };
   }

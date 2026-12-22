@@ -1,6 +1,6 @@
 # Conectar Claude a Plania Light (MCP)
 
-`/api/mcp` es un servidor MCP de solo lectura protegido con OAuth 2.1. Light es a la vez el
+`/api/mcp` es un servidor MCP que solo lee (y deja ideas), protegido con OAuth 2.1. No responde ni enseña las tarjetas de «Te toca». Light es a la vez el
 servidor de autorización (Better Auth `mcp()` + `cimd()`) y el recurso protegido.
 
 ## Puesta en marcha (una vez)

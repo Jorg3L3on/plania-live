@@ -44,11 +44,11 @@ async function LoginContent({ searchParams }: Pick<PageProps<"/login">, "searchP
 
   return (
     <>
-      <span className="cor-label">Solo lectura · una sola cuenta</span>
+      <span className="cor-label">Una sola cuenta</span>
       <div>
         <h1 className="lt-door-title">{connecting ? "Entra para conectar Claude" : "Entrar"}</h1>
         <p className="lt-door-lede">
-          {connecting ? "Claude solo podrá leer y dejar ideas: nada más." : "Ventana de solo lectura a Plania. Una sola cuenta, la tuya."}
+          {connecting ? "Claude solo podrá leer y dejar ideas: nada más." : "Tu ventana a Plania. Una sola cuenta, la tuya."}
         </p>
       </div>
       <SignInForm />

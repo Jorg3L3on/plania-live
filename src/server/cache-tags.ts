@@ -4,3 +4,5 @@
  */
 export const SNAPSHOT_TAG = "snapshot";
 export const IDEAS_TAG = "ideas";
+/** The owner's answers and comments: their actions and `/api/sync` (what Plania did with them) expire it. */
+export const ANSWERS_TAG = "answers";

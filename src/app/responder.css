@@ -1,0 +1,129 @@
+/* Answering from Light: a thing that waits (/p/x/r/card), a task and its comments (/p/x/t/key), what the owner
+   answered (/respuestas), and the photo strip on Corriente's hero. One reading column on a phone; with photos and room,
+   the photos take the wide left side and everything else the right.
+   Tokens and primitives come from light.css; only transform and opacity move. */
+
+.lt-review { flex: 1; width: 100%; max-width: 760px; margin: 0 auto; padding: 24px var(--lt-pad) 40px; display: flex; flex-direction: column; gap: 24px; }
+.lt-review-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lt-review-key { display: inline-flex; align-items: center; min-height: 44px; }
+a.lt-review-key:hover { color: var(--acc); }
+.lt-review-head { display: flex; flex-direction: column; gap: 10px; }
+.lt-review-head > h1 { margin: 0; overflow-wrap: anywhere; }
+.lt-review-said { margin: 0; font-size: 15px; color: var(--t2); overflow-wrap: anywhere; }
+.lt-review-body { margin: 0; font-size: 15px; line-height: 1.55; color: var(--t2); white-space: pre-line; overflow-wrap: anywhere; }
+.lt-review-mac { margin: 0; }
+.lt-review-card { align-self: flex-start; }
+
+.lt-rsec { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.lt-rsec h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.lt-dots { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; color: var(--t2); overflow-wrap: anywhere; }
+.lt-dots > li { position: relative; padding-left: 16px; }
+.lt-dots > li::before { content: ""; position: absolute; left: 0; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--t3); }
+.lt-dots b { color: var(--t1); font-weight: 500; }
+.lt-rounds { margin: 0; padding: 0; list-style: none; }
+.lt-rounds > li { display: flex; flex-direction: column; gap: 4px; padding: 14px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+
+/* photos */
+.lt-photo { display: block; width: 100%; border-radius: 18px; background: var(--glass); object-fit: cover; object-position: top; }
+.lt-photo.phone { height: 342px; }
+.lt-photo.desktop { height: 200px; border-radius: 14px; }
+.lt-photo.full { width: auto; max-width: 100%; height: auto; margin: 0 auto; }
+.lt-photo.full.phone { max-width: min(100%, 440px); }
+.lt-photo.wait { display: grid; place-items: center; padding: 12px; border: 1px dashed var(--line2); text-align: center; }
+.lt-rphotos-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.lt-shots { display: flex; gap: 10px; margin: 0 calc(-1 * var(--lt-pad)); padding: 2px var(--lt-pad); list-style: none; overflow-x: auto; scrollbar-width: none; }
+.lt-shots > li { flex: none; width: 158px; }
+.lt-shots.desktop > li { width: min(320px, 80vw); }
+.lt-shots button { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 0; border: 0; border-radius: 18px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lt-shots button > .lt-cap { width: 100%; }
+/* Corriente's hero: three phone photos, cropped short */
+.lt-toca-photos { display: flex; gap: 10px; }
+.lt-toca-photos > .lt-photo { flex: 0 1 120px; width: auto; min-width: 0; height: 160px; border-radius: 14px; }
+
+/* options */
+.lt-opts { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.lt-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; width: 100%; min-height: 56px; padding: 16px 18px; border-radius: var(--r-widget); border: 1px solid var(--line); background: var(--glass); color: var(--t2); font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.lt-opt:not(:disabled):hover { border-color: var(--line2); background: var(--glass2); }
+.lt-opt:disabled { cursor: default; }
+.lt-opt > b { color: var(--t1); font-size: 15px; font-weight: 600; }
+
+/* the answer bar: always within the thumb's reach, above the phone's tab bar */
+.lt-rbar { position: sticky; z-index: 4; bottom: calc(var(--lt-tabbar) + 12px); display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 28px; border: 1px solid var(--line); background: var(--glass-pop); box-shadow: var(--sh); -webkit-backdrop-filter: blur(var(--blur)); backdrop-filter: blur(var(--blur)); text-align: center; }
+.lt-rbar > p { margin: 0; }
+.lt-rbar > p > a { color: var(--acc); text-decoration: underline; text-underline-offset: 3px; }
+.lt-rbar-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.lt-rbar-row > .cor-btn { flex: 1; min-height: 48px; font-size: 15px; }
+.lt-rbar-row.start > .cor-btn { flex: 0 1 auto; }
+
+/* sheets: a native dialog, from the bottom on a phone, centred elsewhere */
+.lt-sheet { width: min(480px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 1px solid var(--line2); border-radius: var(--r-card); background: var(--glass-solid); color: var(--t1); box-shadow: var(--sh); overflow-y: auto; overscroll-behavior: contain; }
+.lt-sheet[open] { animation: lt-rise var(--lt-base) var(--lt-ease); }
+.lt-sheet::backdrop { background: var(--scrim); }
+.lt-sheet.wide { width: min(1200px, calc(100vw - 32px)); }
+.lt-sheet-in, .lt-sheet-form { display: flex; flex-direction: column; gap: 16px; }
+.lt-sheet-in { padding: 26px 22px 22px; }
+.lt-sheet-in > .lt-toca-chip { align-self: flex-start; }
+.lt-sheet-title { margin: 0; font-size: 24px; line-height: 1.2; font-weight: 600; letter-spacing: -0.02em; }
+.lt-sheet-what { margin: 0; font-size: 15px; color: var(--t2); overflow-wrap: anywhere; }
+.lt-sheet p { margin: 0; }
+.lt-sheet .cor-btn { min-height: 48px; font-size: 15px; }
+.lt-sheet .cor-textarea { width: 100%; font-size: 16px; resize: vertical; }
+.lt-does { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: 15px; }
+.lt-does > li { display: flex; gap: 12px; }
+.lt-does > li > svg { flex: none; margin-top: 2px; }
+.lt-does > li:last-child { color: var(--t2); }
+.lt-which { min-width: 0; margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px; }
+.lt-which-row { display: flex; gap: 10px; overflow-x: auto; padding: 3px; }
+.lt-which-row > button { flex: none; width: 60px; padding: 0; border: 0; border-radius: 12px; background: none; cursor: pointer; opacity: 0.7; }
+.lt-which-row > button[aria-pressed="true"] { opacity: 1; outline: 2px solid var(--acc); outline-offset: 1px; }
+.lt-which-row .lt-photo { height: 100px; border-radius: 12px; font-size: 0; }
+.lt-viewer { display: flex; flex-direction: column; gap: 14px; }
+.lt-viewer-shot { max-height: calc(100dvh - 250px); overflow: auto; border-radius: 18px; }
+.lt-viewer-foot { display: flex; align-items: center; gap: 12px; }
+.lt-viewer-name { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.lt-viewer-name > b { max-width: 100%; }
+
+/* what became of an answer */
+.lt-sent-card { display: flex; flex-direction: column; gap: 16px; padding: 24px; }
+.lt-sent-card > p { margin: 0; }
+.lt-said { margin: 0; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; white-space: pre-line; }
+.lt-said > b { font-weight: 600; }
+.lt-said > span:not(.cor-cap) { color: var(--t2); }
+.lt-steps { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.lt-steps > li { position: relative; display: flex; flex-direction: column; padding: 0 0 18px 28px; color: var(--t3); }
+.lt-steps > li::before { content: ""; position: absolute; left: 0; top: 4px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line2); }
+.lt-steps > li:not(:last-child)::after { content: ""; position: absolute; left: 7px; top: 22px; bottom: 2px; width: 2px; background: var(--line); }
+.lt-steps > li:last-child { padding-bottom: 0; }
+.lt-steps > li.done { color: var(--t1); }
+.lt-steps > li.done::before { border-color: var(--good); background: var(--good); }
+.lt-withdraw { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.lt-answers { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.lt-answer { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; }
+.lt-answer-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 44px; overflow-wrap: anywhere; }
+.lt-answer-head:hover > b { color: var(--acc); }
+
+.lt-comment { display: flex; flex-direction: column; gap: 10px; }
+.lt-comment > label { font-size: 17px; font-weight: 600; }
+.lt-comment > .cor-textarea { width: 100%; font-size: 16px; resize: vertical; }
+.lt-comment-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+
+/* A phone: the sheets rise from the bottom edge. */
+@media (max-width: 767px) {
+  .lt-review { padding-top: 14px; }
+  .lt-sheet { width: 100vw; max-height: calc(100dvh - 24px); margin: auto 0 0; border-width: 1px 0 0; border-radius: 28px 28px 0 0; }
+  .lt-sheet.wide { width: 100vw; }
+  .lt-sheet-in { padding-bottom: calc(22px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* With photos and room, two columns: the photos stay put on the left while the right is read. */
+@media (min-width: 1100px) {
+  .lt-review.shots { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(340px, 1fr); align-content: start; align-items: start; gap: 24px 48px; max-width: 1360px; }
+  .lt-review.shots > * { grid-column: 2; }
+  .lt-review.shots > .lt-review-top { grid-column: 1 / -1; }
+  .lt-review.shots > .lt-rphotos { grid-column: 1; grid-row: 2 / span 12; }
+  .lt-review.shots .lt-shots { flex-wrap: wrap; margin: 0; padding: 2px; overflow: visible; }
+  .lt-review.shots .lt-shots.phone > li { width: calc((100% - 20px) / 3); }
+  .lt-review.shots .lt-shots.phone .lt-photo { height: auto; aspect-ratio: 9 / 19; }
+  .lt-review.shots .lt-shots.desktop > li { width: 100%; }
+  .lt-review.shots .lt-shots.desktop .lt-photo { height: auto; aspect-ratio: 16 / 10; }
+}

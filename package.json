@@ -22,6 +22,8 @@
     "@better-auth/passkey": "1.7.30",
     "@modelcontextprotocol/server": "^2.5.0",
     "@neondatabase/serverless": "^1.2.2",
+    "@simplewebauthn/browser": "13.3.0",
+    "@simplewebauthn/server": "13.3.3",
     "better-auth": "1.7.30",
     "drizzle-orm": "^0.45.4",
     "mcp-handler": "^2.5.0",

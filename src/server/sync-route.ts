@@ -26,7 +26,7 @@ export type StoredSyncState = {
 export type ApplyOutcome = {
   /** Exactly the HTTP body. */
   response: SyncResponse;
-  /** true when only `sync_state` (and the idea updates) were written: a heartbeat over an unchanged shape. */
+  /** true when only `sync_state` (and the idea and answer updates) were written: a heartbeat over an unchanged shape. */
   fastPath: boolean;
   /** Set when the stored total of waiting things rose: one notification goes out, after the response. */
   push: WaitingPush | null;
@@ -35,7 +35,7 @@ export type ApplyOutcome = {
 export type SyncRejection = "sync_rejected" | "sync_schema_mismatch";
 
 /** Told after something was stored, once the response is decided (cache expiry, push). Must not throw. */
-export type AfterSync = { snapshot: boolean; ideasChanged: boolean; push: WaitingPush | null };
+export type AfterSync = { snapshot: boolean; ideasChanged: boolean; answersChanged: boolean; push: WaitingPush | null };
 
 export type SyncRouteDeps = {
   secret: string | undefined;
@@ -60,7 +60,7 @@ function fail(status: number, error: string) {
 }
 
 /** Reads at most `max` bytes; null as soon as the body passes it. */
-async function readCapped(request: Request, max: number): Promise<Uint8Array | null> {
+export async function readCapped(request: Request, max: number): Promise<Uint8Array | null> {
   if (!request.body) return new Uint8Array(0);
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -86,7 +86,7 @@ async function readCapped(request: Request, max: number): Promise<Uint8Array | n
 
 /**
  * Only Plania local calls this. Auth is the HMAC signature alone: no cookies, no MCP tokens.
- * The response carries the pending ideas, so Light never has to open a connection to the Mac.
+ * The response carries the pending ideas and answers, so Light never has to open a connection to the Mac.
  */
 export function createSyncRoute(deps: SyncRouteDeps): (request: Request) => Promise<Response> {
   const reject = async (status: number, kind: SyncRejection, reason: string, detail = reason) => {
@@ -155,7 +155,7 @@ export function createSyncRoute(deps: SyncRouteDeps): (request: Request) => Prom
       } catch {
         return reject(503, "sync_rejected", "storage_unavailable");
       }
-      safely(deps.afterStored, { snapshot: false, ideasChanged: false, push: null });
+      safely(deps.afterStored, { snapshot: false, ideasChanged: false, answersChanged: false, push: null });
       return reject(409, "sync_schema_mismatch", "schema_version_mismatch");
     }
 
@@ -179,11 +179,12 @@ export function createSyncRoute(deps: SyncRouteDeps): (request: Request) => Prom
     safely(deps.afterStored, {
       snapshot: true,
       ideasChanged: parsed.data.idea_updates.length > 0,
+      answersChanged: parsed.data.answer_updates.length + outcome.response.pending_answers.length > 0,
       push: outcome.push,
     });
     // Built field by field so nothing internal can reach the body.
-    const { ok, schema_version, pending_ideas } = outcome.response;
-    const body: SyncResponse = { ok, schema_version, pending_ideas };
+    const { ok, schema_version, pending_ideas, pending_answers, wanted_photos } = outcome.response;
+    const body: SyncResponse = { ok, schema_version, pending_ideas, pending_answers, wanted_photos };
     return Response.json(body, { headers: { "cache-control": "no-store" } });
   };
 }

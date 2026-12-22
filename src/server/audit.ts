@@ -30,6 +30,10 @@ export const AUDIT_KINDS = [
   "mcp_rejected",
   "push_on",
   "push_off",
+  "answer_sent",
+  "answer_withdrawn",
+  "answer_unconfirmed",
+  "comment_sent",
 ] as const;
 export type AuditKind = (typeof AUDIT_KINDS)[number];
 
@@ -56,6 +60,10 @@ export const AUDIT_LABELS: Record<AuditKind, string> = {
   mcp_rejected: "MCP rechazado",
   push_on: "Avisos activados",
   push_off: "Avisos desactivados",
+  answer_sent: "Respuesta enviada",
+  answer_withdrawn: "Respuesta retirada",
+  answer_unconfirmed: "Respuesta sin confirmar: falló la passkey",
+  comment_sent: "Comentario enviado",
 };
 
 /** Only letters, digits and a few separators survive, so a detail can carry a code or a path but not free text. */

@@ -15,7 +15,7 @@ import { IdeaPipeline, NowPanel, Sect } from "@/components/screen/project";
 import { Shell } from "@/components/screen/shell";
 import { ProjectSkeleton } from "@/components/screen/skeletons";
 import { openPrsOf } from "@/lib/insight";
-import { readFeed, readHome, readIdeaQuota, readIdeas, readPulse } from "@/server/screen-data";
+import { readAnswers, readFeed, readHome, readIdeaQuota, readIdeas, readPulse } from "@/server/screen-data";
 import { requireViewer } from "@/server/viewer";
 
 const PROJECT_FEED_LIMIT = 60;
@@ -48,12 +48,13 @@ async function ProjectContent({ params }: Pick<PageProps<"/p/[slug]">, "params">
 
   const { slug } = await params;
   if (!SLUG.test(slug)) notFound();
-  const [home, lightIdeas, feed, pulse, quota] = await Promise.all([
+  const [home, lightIdeas, feed, pulse, quota, answers] = await Promise.all([
     readHome(),
     readIdeas(slug),
     readFeed(slug, PROJECT_FEED_LIMIT),
     readPulse(),
     readIdeaQuota(),
+    readAnswers(),
   ]);
   const project = home.projects.find((p) => p.slug === slug);
   if (!project) notFound();
@@ -117,11 +118,11 @@ async function ProjectContent({ params }: Pick<PageProps<"/p/[slug]">, "params">
         </div>
 
         <ViewTransition enter="lt-in" default="none">
-          <NowPanel data={data} paused={paused} />
+          <NowPanel slug={slug} data={data} paused={paused} answers={answers} />
 
           <main className="lt-proj-main">
-            <OrbitasPanel data={data} paused={paused} />
-            <IdeaPipeline ideas={data.ideas} nextKey={data.rail.next_key} />
+            <OrbitasPanel slug={slug} data={data} paused={paused} />
+            <IdeaPipeline slug={slug} ideas={data.ideas} nextKey={data.rail.next_key} />
             <Sect title="Mis ideas" count={lightIdeas.length}>
               <MyIdeas ideas={ideaViews(lightIdeas)} projects={ideaProjects([project])} showProject={false} />
             </Sect>

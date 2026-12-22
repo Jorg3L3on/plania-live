@@ -191,3 +191,24 @@ export function ListSkeleton({ active }: { active: Place }) {
     </Frame>
   );
 }
+
+/** Something that waits, a task, or the owner's answers: a heading, then a strip of photos and some lines. */
+export function ReviewSkeleton() {
+  return (
+    <Frame>
+      <div className="lt-review">
+        {sk({ width: 120 }, "pill")}
+        <div className="flex flex-col gap-3">
+          {sk({ width: 130 }, "line")}
+          {sk({ height: 32, width: "min(480px, 90%)", borderRadius: 10 })}
+          {lines([80, 60])}
+        </div>
+        <div className="flex gap-3 overflow-hidden">
+          {[0, 1, 2].map((n) => (
+            <div key={n}>{sk({ width: 158, height: 300, borderRadius: 18 })}</div>
+          ))}
+        </div>
+      </div>
+    </Frame>
+  );
+}

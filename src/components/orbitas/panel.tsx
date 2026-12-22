@@ -5,7 +5,7 @@ import { tocaFor } from "@/lib/orbitas";
 import { InitiativeRow, WorkNow } from "@/components/screen/project";
 import { OrbitMap } from "./sistema";
 
-export function OrbitasPanel({ data, paused }: { data: ProjectData; paused: boolean }) {
+export function OrbitasPanel({ slug, data, paused }: { slug: string; data: ProjectData; paused: boolean }) {
   const n = data.initiatives.length;
   return (
     <section className="lt-glass lt-orb-hero lt-dim" aria-labelledby="orb-h">
@@ -30,7 +30,7 @@ export function OrbitasPanel({ data, paused }: { data: ProjectData; paused: bool
           {n === 0 ? (
             <p className="lt-now-calm">Sin iniciativas abiertas.</p>
           ) : (
-            data.initiatives.map((i) => <InitiativeRow key={i.key} i={i} toca={tocaFor(data.te_toca.items, i.title)} data={data} paused={paused} />)
+            data.initiatives.map((i) => <InitiativeRow key={i.key} slug={slug} i={i} toca={tocaFor(data.te_toca.items, i.title)} data={data} paused={paused} />)
           )}
         </div>
       </div>
